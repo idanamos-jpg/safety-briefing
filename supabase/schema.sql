@@ -35,6 +35,8 @@ create table if not exists public.briefings (
 );
 -- תדריכים מותאמים שנבחרו — נשמר עותק מלא (כולל תרגומים) ברגע יצירת התדריך, כך שעריכה בספרייה לא משנה תדריכי עבר
 alter table public.briefings add column if not exists custom_topics jsonb not null default '[]'::jsonb;
+-- להציג לכל פועל גם תדריך מובנה לפי המקצוע שלו
+alter table public.briefings add column if not exists trade_topics boolean not null default true;
 
 create index if not exists briefings_owner_date on public.briefings(owner_id, briefing_date desc);
 create index if not exists briefings_site_date  on public.briefings(site_id, briefing_date);
@@ -50,6 +52,10 @@ create table if not exists public.signatures (
   method      text not null check (method in ('qr','manager')),
   signed_at   timestamptz not null default now()
 );
+-- מקצוע וטלפון של הפועל (טלפון לא חובה)
+alter table public.signatures add column if not exists trade text check (trade is null or length(trade) <= 40);
+alter table public.signatures add column if not exists phone text check (phone is null or phone ~ '^[+0-9][0-9 ()-]{6,19}$');
+
 -- אותו שם לא יכול לחתום פעמיים על אותו תדריך (ללא תלות ברווחים/אותיות גדולות)
 create unique index if not exists signatures_unique_name
   on public.signatures (briefing_id, lower(regexp_replace(trim(full_name), '\s+', ' ', 'g')));
@@ -84,10 +90,10 @@ begin
 
   if old.status = 'closed' then
     -- אחרי סגירה מותר לעדכן רק את סטטוס המייל
-    if (new.site_id, new.briefing_date, new.briefing_time, new.foreman_name, new.topics, new.custom_topics, new.notes,
+    if (new.site_id, new.briefing_date, new.briefing_time, new.foreman_name, new.topics, new.custom_topics, new.trade_topics, new.notes,
         new.recipients, new.status, new.manager_name, new.manager_signature, new.closed_at)
        is distinct from
-       (old.site_id, old.briefing_date, old.briefing_time, old.foreman_name, old.topics, old.custom_topics, old.notes,
+       (old.site_id, old.briefing_date, old.briefing_time, old.foreman_name, old.topics, old.custom_topics, old.trade_topics, old.notes,
         old.recipients, old.status, old.manager_name, old.manager_signature, old.closed_at) then
       raise exception 'briefing_closed';
     end if;
@@ -113,6 +119,8 @@ begin
   if st <> 'open' then raise exception 'briefing_closed'; end if;
   new.full_name  := regexp_replace(trim(new.full_name), '\s+', ' ', 'g');
   new.contractor := trim(new.contractor);
+  new.trade      := nullif(trim(coalesce(new.trade, '')), '');
+  new.phone      := nullif(trim(coalesce(new.phone, '')), '');
   new.signed_at  := now();   -- חותמת זמן של השרת, לא של הטלפון
   return new;
 end $$;
@@ -228,13 +236,15 @@ begin
     'site_name', v_name,
     'briefing', jsonb_build_object(
       'id', b.id, 'date', b.briefing_date, 'time', to_char(b.briefing_time, 'HH24:MI'),
-      'foreman', b.foreman_name, 'topics', to_jsonb(b.topics), 'custom_topics', b.custom_topics,
+      'foreman', b.foreman_name, 'topics', to_jsonb(b.topics), 'custom_topics', b.custom_topics, 'trade_topics', b.trade_topics,
       'notes', b.notes, 'status', b.status));
 end $$;
 
+drop function if exists public.worker_sign(uuid, text, uuid, text, text, boolean, text, text);
 create or replace function public.worker_sign(
   p_site uuid, p_password text, p_briefing uuid,
-  p_full_name text, p_contractor text, p_attended boolean, p_photo text, p_signature text
+  p_full_name text, p_contractor text, p_attended boolean, p_photo text, p_signature text,
+  p_trade text default null, p_phone text default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare b public.briefings%rowtype;
@@ -253,8 +263,8 @@ begin
     return jsonb_build_object('error', 'invalid');
   end if;
   begin
-    insert into public.signatures(briefing_id, full_name, contractor, attended, photo, signature, method)
-    values (p_briefing, p_full_name, p_contractor, true, p_photo, p_signature, 'qr');
+    insert into public.signatures(briefing_id, full_name, contractor, attended, photo, signature, method, trade, phone)
+    values (p_briefing, p_full_name, p_contractor, true, p_photo, p_signature, 'qr', left(p_trade, 40), p_phone);
   exception
     when unique_violation then return jsonb_build_object('error', 'duplicate');
     when check_violation  then return jsonb_build_object('error', 'invalid');
@@ -267,10 +277,10 @@ end $$;
 
 revoke all on function public._site_ok(uuid, text) from public, anon, authenticated;
 revoke all on function public.worker_get_briefing(uuid, text) from public;
-revoke all on function public.worker_sign(uuid, text, uuid, text, text, boolean, text, text) from public;
+revoke all on function public.worker_sign(uuid, text, uuid, text, text, boolean, text, text, text, text) from public;
 revoke all on function public.create_site(text, text) from public, anon;
 revoke all on function public.set_site_password(uuid, text) from public, anon;
 grant execute on function public.worker_get_briefing(uuid, text) to anon, authenticated;
-grant execute on function public.worker_sign(uuid, text, uuid, text, text, boolean, text, text) to anon, authenticated;
+grant execute on function public.worker_sign(uuid, text, uuid, text, text, boolean, text, text, text, text) to anon, authenticated;
 grant execute on function public.create_site(text, text) to authenticated;
 grant execute on function public.set_site_password(uuid, text) to authenticated;
