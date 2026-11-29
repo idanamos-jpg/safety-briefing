@@ -5,6 +5,7 @@ const HE = Object.assign({}, {
   photo: 'תמונה של הפועל (חובה)', takePhoto: 'צילום תמונה', retake: 'צילום מחדש', sign: 'חתימת הפועל',
   signHere: 'חתימה באצבע', clear: 'ניקוי', errName: 'יש להקליד שם מלא', errContractor: 'יש להקליד שם קבלן',
   errAttended: 'יש לסמן אישור השתתפות', errPhoto: 'יש לצלם תמונה', errSign: 'חסרה חתימה',
+  trade: 'מקצוע', errTrade: 'יש לבחור מקצוע', phone: 'טלפון (לא חובה)', errPhone: 'מספר טלפון לא תקין',
 });
 const ERR = {
   briefing_closed: 'התדריך סגור — אי אפשר להוסיף או לשנות חתימות',
@@ -19,6 +20,7 @@ function errMsg(e) {
   return e.message || 'שגיאה';
 }
 
+const tradeTags = arr => (arr || []).map(k => `<span class="tag">${TRADE_ICONS[k] || ''} ${esc(tradeName(k))}</span>`).join('');
 const app = $('#app');
 let sb = null, user = null, pollTimer = null;
 
@@ -300,9 +302,10 @@ async function renderNew(preSite = null, preTopic = null) {
         <div class="topic-pick">${TOPIC_KEYS.map(k => `<label><input type="checkbox" name="tp" value="${k}" ${!lastTopics || lastTopics.includes(k) ? 'checked' : ''}> ${TOPIC_ICONS[k]} ${esc(TOPICS.he[k].t)}</label>`).join('')}</div>
       </div>
       <div class="fld"><span>📚 תכני תדריך מהספרייה שלי</span>
-        ${library.length ? `<div class="topic-pick">${library.map(c => `<label><input type="checkbox" name="ct" value="${c.id}" ${lastCustom.includes(c.id) ? 'checked' : ''}> 📄 ${esc(c.title)}${missingLangs(c.content).length ? ' <span class="badge open">חסר תרגום</span>' : ''}</label>`).join('')}</div>` : '<div class="small muted">עוד אין תכנים בספרייה.</div>'}
+        ${library.length ? `<div class="topic-pick">${library.map(c => `<label><input type="checkbox" name="ct" value="${c.id}" ${lastCustom.includes(c.id) ? 'checked' : ''}> 📄 ${esc(c.title)}${missingLangs(c.content).length ? ' <span class="badge open">חסר תרגום</span>' : ''}${(c.content.trades || []).length ? '<br>' + tradeTags(c.content.trades) : ''}</label>`).join('')}</div>` : '<div class="small muted">עוד אין תכנים בספרייה.</div>'}
         <a class="btn-link small" href="#/library/new">➕ כתיבה / העלאה של תוכן חדש לספרייה</a>
       </div>
+      <label class="check"><input type="checkbox" id="tt" ${localStorage.getItem('sb_last_tt') === '0' ? '' : 'checked'}> <span><b>תדריך לפי מקצוע</b> — כל פועל יראה בנוסף תדריך מובנה למקצוע שלו (שלד, ברזל, חשמל, אינסטלציה, טיח וצבע, ריצוף, גבס, אלומיניום, איטום, ריתוך, עגורן, עבודה כללית). תכנים מהספרייה ששויכו למקצוע יוצגו רק לבעלי אותו מקצוע.</span></label>
       <label class="fld"><span>הערות חופשיות (אופציונלי)</span><textarea id="nt" placeholder="לא מתורגמות — יוצגו לפועלים כפי שנכתבו"></textarea></label>
       <label class="fld"><span>נמעני ה-PDF בסגירה</span><textarea id="rc" dir="ltr" placeholder="safety@company.co.il, pm@company.co.il" style="min-height:60px">${esc(lastRecipients)}</textarea>
         <div class="small muted">מופרדים בפסיק או בשורה חדשה</div></label>
@@ -334,7 +337,7 @@ async function renderNew(preSite = null, preTopic = null) {
     if (!siteId) { $('#bs').disabled = false; return err('בחרו אתר'); }
     const row = {
       site_id: siteId, briefing_date: $('#dt').value, briefing_time: $('#tm').value,
-      foreman_name: $('#fm').value.trim(), topics, custom_topics, notes: $('#nt').value.trim() || null, recipients: recips,
+      foreman_name: $('#fm').value.trim(), topics, custom_topics, trade_topics: $('#tt').checked, notes: $('#nt').value.trim() || null, recipients: recips,
     };
     const { data, error } = await sb.from('briefings').insert(row).select('id').single();
     if (error) { $('#bs').disabled = false; return err(errMsg(error)); }
@@ -343,6 +346,7 @@ async function renderNew(preSite = null, preTopic = null) {
     localStorage.setItem('sb_last_site_sel', siteId);
     localStorage.setItem('sb_last_topics', JSON.stringify(topics));
     localStorage.setItem('sb_last_custom', JSON.stringify(customIds));
+    localStorage.setItem('sb_last_tt', row.trade_topics ? '1' : '0');
     location.hash = '#/b/' + data.id;
   };
 }
@@ -352,13 +356,13 @@ const photoCache = {};
 
 async function fetchBriefing(id) {
   const { data, error } = await sb.from('briefings')
-    .select('id,site_id,briefing_date,briefing_time,foreman_name,topics,custom_topics,notes,recipients,status,manager_name,manager_signature,closed_at,email_status,email_error,sites(name)')
+    .select('id,site_id,briefing_date,briefing_time,foreman_name,topics,custom_topics,trade_topics,notes,recipients,status,manager_name,manager_signature,closed_at,email_status,email_error,sites(name)')
     .eq('id', id).single();
   if (error) throw error;
   return data;
 }
 async function fetchSigners(id) {
-  const { data, error } = await sb.from('signatures').select('id,full_name,contractor,method,signed_at')
+  const { data, error } = await sb.from('signatures').select('id,full_name,contractor,method,signed_at,trade,phone')
     .eq('briefing_id', id).order('signed_at');
   if (error) throw error;
   return data || [];
@@ -411,7 +415,9 @@ async function renderBriefing(id) {
     ${b.status === 'closed' ? `<div class="card">${emailStatusHTML(b)}${(b.recipients || []).length ? '<button class="btn btn-ghost" id="resend">שליחה חוזרת במייל</button>' : ''}</div>` : ''}
     <div class="card">
       <h2>נושאי התדריך</h2>
-      ${briefingTopicList(b, 'he').map(tp => `<div class="topic"><h3>${tp.icon} ${esc(tp.t)}${tp.custom ? ' <span class="badge gray">מהספרייה</span>' : ''}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${tp.video ? `<details class="vid-details"><summary>🎬 סרטון</summary>${topicVideoHTML(tp.video)}</details>` : ''}</div>`).join('')}
+      ${briefingTopicList(b, 'he', '*').map(tp => `<div class="topic"><h3>${tp.icon} ${esc(tp.t)}${tp.custom ? ' <span class="badge gray">מהספרייה</span>' : ''}</h3>${(tp.trades || []).length ? `<div class="small">רק למקצועות: ${tradeTags(tp.trades)}</div>` : ''}<ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${tp.video ? `<details class="vid-details"><summary>🎬 סרטון</summary>${topicVideoHTML(tp.video)}</details>` : ''}</div>`).join('')}
+      ${b.trade_topics !== false ? `<details class="card" style="padding:10px 12px;margin:8px 0 0"><summary style="cursor:pointer;font-weight:700">🦺 תדריך לפי מקצוע — כל פועל רואה גם את התדריך של המקצוע שלו</summary>
+        ${TRADE_KEYS.filter(k => TRADES.he[k].b.length).map(k => `<div class="topic trade-topic"><h3>${TRADE_ICONS[k]} ${esc(TRADES.he[k].t)}</h3><ul>${TRADES.he[k].b.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</details>` : ''}
       ${b.notes ? `<h3>הערות</h3><div class="notes-box">${esc(b.notes)}</div>` : ''}
     </div>
     <div class="card">
@@ -441,7 +447,8 @@ async function renderBriefing(id) {
       <div class="signer" data-id="${s.id}">
         <span class="muted small" style="width:22px">${i + 1}</span>
         <span class="ph-empty"></span>
-        <div class="info"><b>${esc(s.full_name)}</b><div class="small muted">${esc(s.contractor)} · ${fmtDateTime(s.signed_at)} · ${s.method === 'qr' ? 'QR' : 'טלפון המנהל'}</div></div>
+        <div class="info"><b>${esc(s.full_name)}</b>${s.trade ? ` <span class="tag">${TRADE_ICONS[s.trade] || ''} ${esc(tradeName(s.trade))}</span>` : ''}
+          <div class="small muted">${esc(s.contractor)}${s.phone ? ` · <a href="tel:${esc(s.phone.replace(/[^+0-9]/g, ''))}" dir="ltr" style="white-space:nowrap;unicode-bidi:isolate">${esc(s.phone)}</a>` : ''} · ${fmtDateTime(s.signed_at)} · ${s.method === 'qr' ? 'QR' : 'טלפון המנהל'}</div></div>
         <span class="sg-slot"></span>
       </div>`).join('');
     await fetchPhotos(list.map(s => s.id));
@@ -510,7 +517,7 @@ function openSeqSign(b, onDone) {
   const m = modal('חתימות על טלפון זה', `
     <p class="small muted">העבירו את הטלפון מפועל לפועל. אחרי כל חתימה הטופס מתאפס לפועל הבא (שם הקבלן נשמר).</p>
     <div class="alert ok" id="sq-ok" hidden></div>
-    <form id="sqf" novalidate>${signFormHTML(HE)}
+    <form id="sqf" novalidate>${signFormHTML(HE, { tradeSelect: true })}
       <div class="row"><button class="btn grow btn-lg" id="sqb">שמירה ופועל הבא</button>
       <button type="button" class="btn btn-ghost btn-lg" id="sqd">סיום</button></div>
     </form>`);
@@ -526,7 +533,7 @@ function openSeqSign(b, onDone) {
     const btn = $('#sqb', m.el); btn.disabled = true;
     const { error } = await sb.from('signatures').insert({
       briefing_id: b.id, full_name: v.full_name, contractor: v.contractor, attended: true,
-      photo: v.photo, signature: v.signature, method: 'manager',
+      photo: v.photo, signature: v.signature, method: 'manager', trade: v.trade, phone: v.phone,
     });
     btn.disabled = false;
     if (error) return ctl.showError(errMsg(error));
@@ -579,7 +586,8 @@ async function renderLibrary() {
       const miss = missingLangs(c.content);
       return `<div class="card" style="padding:12px">
         <div class="row"><div class="grow"><div style="font-weight:700">📄 ${esc(c.title)}</div>
-          <div class="small muted">${(c.content.he.b || []).length} סעיפים · עודכן ${fmtDateTime(c.updated_at).slice(0, 10)}</div></div>
+          <div class="small muted">${(c.content.he.b || []).length} סעיפים · עודכן ${fmtDateTime(c.updated_at).slice(0, 10)}</div>
+          <div>${(c.content.trades || []).length ? 'למקצועות: ' + tradeTags(c.content.trades) : '<span class="tag">לכל הפועלים</span>'}</div></div>
           ${miss.length ? `<span class="badge open">חסר תרגום: ${miss.length}</span>` : '<span class="badge closed">8 שפות</span>'}</div>
         <div class="row" style="margin-top:8px">
           <a class="btn" href="#/new?topic=${c.id}">📤 שליחה לאתר כתדריך יומי</a>
@@ -605,6 +613,10 @@ async function renderTopicEditor(id) {
     <div class="card">
       <h2>1. התדריך בעברית</h2>
       <label class="fld"><span>כותרת</span><input id="he-t" maxlength="200" value="${esc(content.he.t)}" placeholder="למשל: עבודה ליד בור חפירה"></label>
+      <div class="fld"><span>למי מיועד התוכן?</span>
+        <div class="small muted" style="margin-bottom:6px">בלי סימון — לכל הפועלים. סימון מקצועות — יוצג רק לבעלי המקצועות שסומנו.</div>
+        <div class="topic-pick">${TRADE_KEYS.filter(k => k !== 'other').map(k => `<label><input type="checkbox" name="trd" value="${k}" ${(content.trades || []).includes(k) ? 'checked' : ''}> ${TRADE_ICONS[k]} ${esc(tradeName(k))}</label>`).join('')}</div>
+      </div>
       <label class="fld"><span>סעיפים — כל שורה היא סעיף</span>
         <textarea id="he-b" style="min-height:170px" placeholder="אסור לעבוד ליד שפת הבור בלי מעקה&#10;ירידה לבור רק בסולם מאושר&#10;...">${esc((content.he.b || []).join('\n'))}</textarea></label>
       <div class="row">
@@ -690,7 +702,7 @@ async function renderTopicEditor(id) {
     const h = he();
     if (h.t.length < 2) return err('חסרה כותרת');
     if (!h.b.length) return err('חסר לפחות סעיף אחד');
-    const c = { he: h };
+    const c = { he: h, trades: $$('input[name=trd]:checked').map(i => i.value) };
     trLangs.forEach(l => { const tr = readTr(l.code); if (tr.t && tr.b.length) c[l.code] = tr; });
     const stale = translatedFrom && translatedFrom !== JSON.stringify(h);
     if (missingLangs(c).length || stale) {
@@ -732,7 +744,7 @@ function downloadBlob(blob, name) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 async function makePdf(b) {
-  const { data: sigs, error } = await sb.from('signatures').select('full_name,contractor,method,signed_at,signature')
+  const { data: sigs, error } = await sb.from('signatures').select('full_name,contractor,method,signed_at,signature,trade,phone')
     .eq('briefing_id', b.id).order('signed_at');
   if (error) throw error;
   const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
@@ -818,18 +830,30 @@ async function makePdf(b) {
   ], { header: false });
 
   heading('נושאי התדריך');
-  briefingTopicList(b, 'he').forEach(tp => {
+  briefingTopicList(b, 'he', '*').forEach(tp => {
     ensure(80);
-    para('• ' + tp.t, { size: 25, bold: true, gap: 2 });
+    para('• ' + tp.t + ((tp.trades || []).length ? '  (למקצועות: ' + tp.trades.map(k => tradeName(k)).join(', ') + ')' : ''), { size: 25, bold: true, gap: 2 });
     tp.b.forEach(x => para('– ' + x, { size: 22, color: '#333', indent: 26, gap: 0 }));
     y += 10;
   });
   if (b.notes) { heading('הערות'); para(b.notes, { size: 23 }); }
+  if (b.trade_topics !== false) {
+    const present = TRADE_KEYS.filter(k => TRADES.he[k].b.length && sigs.some(s => s.trade === k));
+    if (present.length) {
+      heading('תדריך לפי מקצוע (למקצועות של החותמים)');
+      present.forEach(k => {
+        ensure(80);
+        para('• ' + TRADES.he[k].t, { size: 25, bold: true, gap: 2 });
+        TRADES.he[k].b.forEach(x => para('– ' + x, { size: 22, color: '#333', indent: 26, gap: 0 }));
+        y += 10;
+      });
+    }
+  }
 
   heading('רשימת משתתפים וחתימות');
-  const cols = [{ h: '#', w: 60 }, { h: 'שם מלא', w: 300 }, { h: 'קבלן', w: 250 }, { h: 'חותמת זמן', w: 230, ltr: true }, { h: 'חתימה', w: CW - 840 }];
-  table(cols, sigs.length ? sigs.map((s, i) => ({ img: true, cells: [String(i + 1), s.full_name, s.contractor, fmtDateTime(s.signed_at), { img: sigImgs[i] }] }))
-    : [{ cells: ['', 'אין חותמים', '', '', ''] }]);
+  const cols = [{ h: '#', w: 50 }, { h: 'שם מלא / טלפון', w: 250 }, { h: 'מקצוע', w: 170 }, { h: 'קבלן', w: 190 }, { h: 'חותמת זמן', w: 200, ltr: true }, { h: 'חתימה', w: CW - 860 }];
+  table(cols, sigs.length ? sigs.map((s, i) => ({ img: true, cells: [String(i + 1), s.full_name + (s.phone ? '\n\u202A' + s.phone + '\u202C' : ''), s.trade ? tradeName(s.trade) : '—', s.contractor, fmtDateTime(s.signed_at), { img: sigImgs[i] }] }))
+    : [{ cells: ['', 'אין חותמים', '', '', '', ''] }]);
   y += 8;
   para('כל משתתף אישר שהשתתף בתדריך בפועל והבין את תוכנו, וצילם תמונה עצמית בעת החתימה (התמונות שמורות במערכת).', { size: 19, color: '#555' });
 
