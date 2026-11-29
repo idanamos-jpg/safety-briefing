@@ -252,6 +252,7 @@ function showQr(site) {
 }
 const TOPIC_POSTER = {
   he: 'סרקו, הקלידו את סיסמת האתר וחתמו על תדריך היום',
+  en: "Scan, enter the site password and sign today's briefing",
   ar: 'امسح الرمز، أدخل كلمة مرور الموقع ووقّع على إرشاد اليوم',
   ru: 'Отсканируйте, введите пароль объекта и подпишите сегодняшний инструктаж',
   ro: 'Scanați, introduceți parola șantierului și semnați instructajul de astăzi',
@@ -579,7 +580,7 @@ async function renderLibrary() {
       return `<div class="card" style="padding:12px">
         <div class="row"><div class="grow"><div style="font-weight:700">📄 ${esc(c.title)}</div>
           <div class="small muted">${(c.content.he.b || []).length} סעיפים · עודכן ${fmtDateTime(c.updated_at).slice(0, 10)}</div></div>
-          ${miss.length ? `<span class="badge open">חסר תרגום: ${miss.length}</span>` : '<span class="badge closed">7 שפות</span>'}</div>
+          ${miss.length ? `<span class="badge open">חסר תרגום: ${miss.length}</span>` : '<span class="badge closed">8 שפות</span>'}</div>
         <div class="row" style="margin-top:8px">
           <a class="btn" href="#/new?topic=${c.id}">📤 שליחה לאתר כתדריך יומי</a>
           <a class="btn btn-ghost" href="#/library/${c.id}">✏️ עריכה</a>

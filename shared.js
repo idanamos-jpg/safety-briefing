@@ -2,6 +2,7 @@
 
 const LANGS = [
   { code: 'he', name: 'עברית', dir: 'rtl' },
+  { code: 'en', name: 'English', dir: 'ltr' },
   { code: 'ar', name: 'العربية', dir: 'rtl' },
   { code: 'ru', name: 'Русский', dir: 'ltr' },
   { code: 'ro', name: 'Română', dir: 'ltr' },
@@ -21,6 +22,14 @@ const TOPICS = {
     housekeeping: { t: 'סדר וניקיון', b: ['לשמור על מעברים ודרכי מילוט פנויים', 'לפנות פסולת וחומרים בסוף כל יום עבודה', 'לאחסן חומרים בצורה יציבה, הרחק משולי קומה ומפתחים'] },
     coordination: { t: 'תיאום קבלנים', b: ['אין לעבוד מתחת או מעל צוות אחר בלי תיאום', 'עבודות חמות, הרמות ועבודות מסוכנות — רק באישור מנהל העבודה', 'לדווח למנהל העבודה על כל שינוי באזור העבודה'] },
     tools: { t: 'שימוש בטוח בכלי עבודה', b: ['להשתמש רק בכלים תקינים עם המגנים במקומם', 'לבדוק כבלים ותקעים לפני שימוש — אין להשתמש בכבל פגוע', 'לנתק כלי מהחשמל לפני החלפת דיסק, מקדח או ניקוי'] },
+  },
+  en: {
+    ppe: { t: 'Personal protective equipment', b: ['A helmet with chin strap is mandatory everywhere on site', 'Safety shoes and a high-visibility vest throughout the working day', 'Safety glasses, gloves and earplugs according to the type of work'] },
+    height: { t: 'Working at height', b: ['Work above 2 meters only with a valid working-at-height certificate', 'Safety harness attached to a sound anchor point at all times', 'Check the scaffold or ladder before climbing — do not climb a scaffold without an inspection tag'] },
+    openings: { t: 'Openings and guardrails', b: ['Every floor opening must be covered or fenced', "Do not remove a guardrail or cover without the foreman's approval", 'Report a damaged or missing guardrail immediately'] },
+    housekeeping: { t: 'Order and cleanliness', b: ['Keep walkways and escape routes clear', 'Remove waste and materials at the end of every working day', 'Store materials stably, away from slab edges and openings'] },
+    coordination: { t: 'Contractor coordination', b: ['Do not work above or below another crew without coordination', "Hot work, lifting and hazardous work — only with the foreman's approval", 'Report any change in the work area to the foreman'] },
+    tools: { t: 'Safe use of tools', b: ['Use only tools in good condition with guards in place', 'Check cables and plugs before use — do not use a damaged cable', 'Unplug the tool before changing a disc or drill bit, or cleaning'] },
   },
   ar: {
     ppe: { t: 'معدات الحماية الشخصية', b: ['يجب ارتداء الخوذة مع حزام الذقن في جميع أنحاء الموقع', 'حذاء السلامة والسترة العاكسة طوال يوم العمل', 'نظارات واقية وقفازات وسدادات أذن حسب نوع العمل'] },
@@ -237,7 +246,7 @@ function bindSignForm(root, T) {
 }
 
 /* ---------- רשימת נושאים מאוחדת: מובנים + מהספרייה האישית ---------- */
-const LANG_CODES_TR = ['ar', 'ru', 'ro', 'hi', 'si', 'zh'];
+const LANG_CODES_TR = ['en', 'ar', 'ru', 'ro', 'hi', 'si', 'zh'];
 const GTX_CODE = { zh: 'zh-CN' };
 function briefingTopicList(b, lang = 'he') {
   const out = [];
