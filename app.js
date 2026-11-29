@@ -411,7 +411,7 @@ async function renderBriefing(id) {
     ${b.status === 'closed' ? `<div class="card">${emailStatusHTML(b)}${(b.recipients || []).length ? '<button class="btn btn-ghost" id="resend">שליחה חוזרת במייל</button>' : ''}</div>` : ''}
     <div class="card">
       <h2>נושאי התדריך</h2>
-      ${briefingTopicList(b, 'he').map(tp => `<div class="topic"><h3>${tp.icon} ${esc(tp.t)}${tp.custom ? ' <span class="badge gray">מהספרייה</span>' : ''}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}
+      ${briefingTopicList(b, 'he').map(tp => `<div class="topic"><h3>${tp.icon} ${esc(tp.t)}${tp.custom ? ' <span class="badge gray">מהספרייה</span>' : ''}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${tp.video ? `<details class="vid-details"><summary>🎬 סרטון</summary>${topicVideoHTML(tp.video)}</details>` : ''}</div>`).join('')}
       ${b.notes ? `<h3>הערות</h3><div class="notes-box">${esc(b.notes)}</div>` : ''}
     </div>
     <div class="card">

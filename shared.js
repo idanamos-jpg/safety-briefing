@@ -248,11 +248,30 @@ function bindSignForm(root, T) {
 /* ---------- רשימת נושאים מאוחדת: מובנים + מהספרייה האישית ---------- */
 const LANG_CODES_TR = ['en', 'ar', 'ru', 'ro', 'hi', 'si', 'zh'];
 const GTX_CODE = { zh: 'zh-CN' };
+// סרטוני אנימציה לנושאים המובנים — videos/<שפה>/<נושא>.mp4 (+ ‎.jpg לתמונת פתיחה)
+// שפה בלי סרטונים מקבלת את הסרטון באנגלית (עם ציון לכך)
+const VIDEO_LANGS = ['he', 'en', 'ar', 'ru'];
+const VIDEO_VER = '20261129';
+function topicVideo(key, lang) {
+  if (!TOPIC_KEYS.includes(key)) return null;
+  const vl = VIDEO_LANGS.includes(lang) ? lang : 'en';
+  const base = `videos/${vl}/${key}`;
+  return { src: `${base}.mp4?v=${VIDEO_VER}`, poster: `${base}.jpg?v=${VIDEO_VER}`, lang: vl, fallback: vl !== lang };
+}
+function topicVideoHTML(v) {
+  if (!v) return '';
+  const L = LANGS.find(l => l.code === v.lang);
+  return `<div class="topic-video-wrap">
+    <video class="topic-video" controls playsinline preload="none" poster="${v.poster}"><source src="${v.src}" type="video/mp4"></video>
+    ${v.fallback ? `<div class="small muted">🎬 ${esc(L ? L.name : v.lang)}</div>` : ''}
+  </div>`;
+}
+
 function briefingTopicList(b, lang = 'he') {
   const out = [];
   (b.topics || []).filter(k => TOPICS.he[k]).forEach(k => {
     const L = (TOPICS[lang] || TOPICS.he)[k];
-    out.push({ icon: TOPIC_ICONS[k], t: L.t, b: L.b, custom: false });
+    out.push({ key: k, icon: TOPIC_ICONS[k], t: L.t, b: L.b, custom: false, video: topicVideo(k, lang) });
   });
   (b.custom_topics || []).forEach(ct => {
     if (!ct || !ct.he) return;

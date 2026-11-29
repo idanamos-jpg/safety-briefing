@@ -141,12 +141,13 @@ function showBriefing(r) {
     </div>
     <div class="card">
       <h2>${esc(t.topics)}</h2>
-      ${topicList.map(tp => `<div class="topic" ${tp.fallback ? 'dir="rtl"' : ''}><h3>${tp.icon} ${esc(tp.t)}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}
+      ${topicList.map(tp => `<div class="topic" ${tp.fallback ? 'dir="rtl"' : ''}><h3>${tp.icon} ${esc(tp.t)}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${topicVideoHTML(tp.video)}</div>`).join('')}
       ${b.notes ? `<h3 style="margin-top:14px">${esc(t.notes)}</h3><div class="small muted">${esc(t.notesOrig)}</div><div class="notes-box" dir="auto">${esc(b.notes)}</div>` : ''}
     </div>
     ${action}
     ${footerLinks()}`;
   bindFooter();
+  $$('.topic-video').forEach(v => v.addEventListener('play', () => $$('.topic-video').forEach(o => { if (o !== v) o.pause(); })));
 
   const another = $('#another');
   if (another) another.onclick = () => { store.del('sb_signed_' + b.id); showBriefing(r); };
