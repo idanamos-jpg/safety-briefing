@@ -26,8 +26,7 @@ if (siteId && UUID_RE.test(siteId)) store.set('sb_last_site', siteId);
 else siteId = store.get('sb_last_site');
 let lang = store.get('sb_lang');
 
-function T() { return Object.assign({}, UI[lang] || UI.he, TRADE_UI[lang] || TRADE_UI.he); }
-let trade = store.get('sb_trade');
+function T() { return UI[lang] || UI.he; }
 function applyLang() {
   const L = LANGS.find(l => l.code === lang) || LANGS[0];
   document.documentElement.lang = L.code; document.documentElement.dir = L.dir;
@@ -113,19 +112,7 @@ function bindFooter() {
   const b = $('#reload'); if (b) b.onclick = () => loadBriefing();
 }
 
-function renderTradePicker(r) {
-  const t = T();
-  app.innerHTML = `<div class="card">
-    <h1 class="center">🦺 ${esc(t.chooseTrade)}</h1>
-    <div class="lang-grid trade-grid">${TRADE_KEYS.map(k => `<button data-t="${k}"><span style="font-size:26px">${TRADE_ICONS[k]}</span><br>${esc(tradeName(k, lang))}</button>`).join('')}</div>
-  </div>`;
-  $$('.trade-grid button').forEach(btn => btn.onclick = () => {
-    trade = btn.dataset.t; store.set('sb_trade', trade); showBriefing(r);
-  });
-}
-
 function showBriefing(r) {
-  if (!trade && r && r.briefing && r.briefing.status === 'open') return renderTradePicker(r);
   const t = T();
   if (r.site_name) $('#tb-title').textContent = r.site_name;
   if (r.error === 'no_briefing' || !r.briefing) {
@@ -133,7 +120,7 @@ function showBriefing(r) {
     return bindFooter();
   }
   const b = r.briefing;
-  const topicList = briefingTopicList(b, lang, trade);
+  const topicList = briefingTopicList(b, lang);
   const signedName = store.get('sb_signed_' + b.id);
 
   let action;
@@ -154,8 +141,7 @@ function showBriefing(r) {
     </div>
     <div class="card">
       <h2>${esc(t.topics)}</h2>
-      ${trade ? `<div class="row small" style="margin-bottom:8px"><span>${esc(t.trade)}: <b>${TRADE_ICONS[trade] || ''} ${esc(tradeName(trade, lang))}</b></span><button class="btn-link" id="chg-trade">${esc(t.changeTrade)}</button></div>` : ''}
-      ${topicList.map(tp => `<div class="topic${tp.tradeTopic ? ' trade-topic' : ''}" ${tp.fallback ? 'dir="rtl"' : ''}>${tp.tradeTopic ? `<div class="small" style="font-weight:700;color:var(--brand-d)">${esc(t.tradeTopic)}</div>` : ''}<h3>${tp.icon} ${esc(tp.t)}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${topicVideoHTML(tp.video)}</div>`).join('')}
+      ${topicList.map(tp => `<div class="topic" ${tp.fallback ? 'dir="rtl"' : ''}><h3>${tp.icon} ${esc(tp.t)}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${topicVideoHTML(tp.video)}</div>`).join('')}
       ${b.notes ? `<h3 style="margin-top:14px">${esc(t.notes)}</h3><div class="small muted">${esc(t.notesOrig)}</div><div class="notes-box" dir="auto">${esc(b.notes)}</div>` : ''}
     </div>
     ${action}
@@ -164,8 +150,7 @@ function showBriefing(r) {
   $$('.topic-video').forEach(v => v.addEventListener('play', () => $$('.topic-video').forEach(o => { if (o !== v) o.pause(); })));
 
   const another = $('#another');
-  if (another) another.onclick = () => { store.del('sb_signed_' + b.id); trade = null; store.del('sb_trade'); showBriefing(r); };
-  const ct = $('#chg-trade'); if (ct) ct.onclick = () => renderTradePicker(r);
+  if (another) another.onclick = () => { store.del('sb_signed_' + b.id); showBriefing(r); };
 
   const form = $('#signf');
   if (!form) return;
@@ -181,7 +166,7 @@ function showBriefing(r) {
       const { data, error } = await sb.rpc('worker_sign', {
         p_site: siteId, p_password: store.get(pwKey()), p_briefing: b.id,
         p_full_name: v.full_name, p_contractor: v.contractor, p_attended: v.attended,
-        p_photo: v.photo, p_signature: v.signature, p_trade: trade || null, p_phone: v.phone,
+        p_photo: v.photo, p_signature: v.signature,
       });
       res = error ? { error: 'net' } : data;
     } catch (_) { res = { error: 'net' }; }

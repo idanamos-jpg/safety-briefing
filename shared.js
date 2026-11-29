@@ -184,12 +184,10 @@ class SigPad {
 }
 
 /* רכיב טופס חתימה משותף (משמש גם את הפועל וגם את החתימות הרצופות אצל המנהל) */
-function signFormHTML(T, opts = {}) {
+function signFormHTML(T) {
   return `
   <label class="fld"><span>${esc(T.fullName)}</span><input name="full_name" autocomplete="name" maxlength="80"></label>
   <label class="fld"><span>${esc(T.contractor)}</span><input name="contractor" maxlength="80"></label>
-  ${opts.tradeSelect ? `<label class="fld"><span>${esc(T.trade)}</span><select name="trade"><option value="">—</option>${TRADE_KEYS.map(k => `<option value="${k}">${TRADE_ICONS[k]} ${esc(tradeName(k, 'he'))}</option>`).join('')}</select></label>` : ''}
-  <label class="fld"><span>${esc(T.phone)}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="05X-XXXXXXX"></label>
   <div class="fld"><span>${esc(T.photo)}</span>
     <div class="photo-box">
       <img class="photo-preview" alt="" hidden>
@@ -229,22 +227,16 @@ function bindSignForm(root, T) {
       const full_name = $('input[name=full_name]', root).value.trim().replace(/\s+/g, ' ');
       const contractor = $('input[name=contractor]', root).value.trim();
       const attended = $('input[name=attended]', root).checked;
-      const phone = ($('input[name=phone]', root).value || '').trim().replace(/\s+/g, ' ');
-      const tsel = $('select[name=trade]', root);
-      const trade = tsel ? tsel.value : null;
       if (full_name.length < 2) return { error: T.errName };
       if (!contractor) return { error: T.errContractor };
-      if (tsel && !trade) return { error: T.errTrade || T.chooseTrade };
-      if (phone && !/^[+0-9][0-9 ()-]{6,19}$/.test(phone)) return { error: T.errPhone };
       if (!photo) return { error: T.errPhoto };
       if (pad.isEmpty()) return { error: T.errSign };
       if (!attended) return { error: T.errAttended };
-      return { full_name, contractor, attended, photo, signature: pad.toDataURL(), phone: phone || null, trade: trade || null };
+      return { full_name, contractor, attended, photo, signature: pad.toDataURL() };
     },
     reset(keepContractor = false) {
       $('input[name=full_name]', root).value = '';
-      if (!keepContractor) { $('input[name=contractor]', root).value = ''; const ts = $('select[name=trade]', root); if (ts) ts.value = ''; }
-      $('input[name=phone]', root).value = '';
+      if (!keepContractor) $('input[name=contractor]', root).value = '';
       $('input[name=attended]', root).checked = false; fileIn.value = '';
       photo = null; prev.hidden = true; prev.removeAttribute('src');
       $('.photo-label', root).textContent = T.takePhoto;
@@ -275,158 +267,18 @@ function topicVideoHTML(v) {
   </div>`;
 }
 
-function tradeName(key, lang = 'he') {
-  if (!key) return '';
-  const L = (typeof TRADES !== 'undefined') && (TRADES[lang] || TRADES.he);
-  return (L && L[key] && L[key].t) || key;
-}
-/* trade: null = פועל בלי מקצוע, '*' = תצוגת מנהל (הכל), אחרת מפתח מקצוע */
-function briefingTopicList(b, lang = 'he', trade = null) {
+function briefingTopicList(b, lang = 'he') {
   const out = [];
-  if (trade && trade !== '*' && b.trade_topics !== false && TRADES.he[trade] && TRADES.he[trade].b.length) {
-    const L = (TRADES[lang] || TRADES.he)[trade];
-    out.push({ icon: TRADE_ICONS[trade], t: L.t, b: L.b, custom: false, tradeTopic: true });
-  }
   (b.topics || []).filter(k => TOPICS.he[k]).forEach(k => {
     const L = (TOPICS[lang] || TOPICS.he)[k];
     out.push({ key: k, icon: TOPIC_ICONS[k], t: L.t, b: L.b, custom: false, video: topicVideo(k, lang) });
   });
   (b.custom_topics || []).forEach(ct => {
     if (!ct || !ct.he) return;
-    const trades = Array.isArray(ct.trades) ? ct.trades : [];
-    if (trades.length && trade !== '*' && !trades.includes(trade)) return;
     const tr = ct[lang];
     const ok = tr && tr.t && Array.isArray(tr.b);
     const L = ok ? tr : ct.he;
-    out.push({ icon: '📄', t: L.t, b: L.b || [], custom: true, trades, fallback: !ok && lang !== 'he' });
+    out.push({ icon: '📄', t: L.t, b: L.b || [], custom: true, fallback: !ok && lang !== 'he' });
   });
   return out;
 }
-
-/* ---------- מקצועות: תדריך מובנה לכל מקצוע ב-8 שפות ---------- */
-const TRADE_KEYS = ["structure", "rebar", "electric", "plumbing", "plaster", "tiling", "drywall", "glazing", "waterproof", "welding", "crane", "general", "other"];
-const TRADE_ICONS = {"structure": "🧱", "rebar": "🔩", "electric": "⚡", "plumbing": "🚰", "plaster": "🎨", "tiling": "🔲", "drywall": "📐", "glazing": "🪟", "waterproof": "💧", "welding": "🔥", "crane": "🏗️", "general": "👷", "other": "❔"};
-const TRADES = {
-  he: {
-    structure: { t: "שלד וטפסנות", b: ["לבדוק יציבות טפסים ותמוכות לפני היציקה ובמהלכה", "אין לעמוד מתחת לדלי בטון או מטען מורם", "בשולי תקרה לעבוד רק עם מעקה או רתמה מחוברת"] },
-    rebar: { t: "ברזלנות", b: ["לכסות קצוות ברזל בולטים בכיפות מגן", "כפפות עבודה ומשקפי מגן בעת חיתוך וכיפוף", "לא להרים לבד מוטות ארוכים או כבדים — לעבוד בזוגות"] },
-    electric: { t: "חשמל", b: ["לעבוד רק על מתקן מנותק — נעילה וסימון לפני תחילת העבודה", "להשתמש בכלים מבודדים ולבדוק היעדר מתח לפני נגיעה", "כבלים זמניים מוגבהים ומוגנים, לוח עם מפסק פחת תקין"] },
-    plumbing: { t: "אינסטלציה", b: ["לעבוד בתעלות ובחפירות רק כשהן מדופנות או משופעות", "אוורור בעבודה עם דבקים וממסים — אין אש גלויה בסביבה", "לסגור מגופים ולשחרר לחץ לפני פירוק צנרת"] },
-    plaster: { t: "טיח וצבע", b: ["פיגום או במה תקינים עם מעקות — לא לעבוד על חזיתות מסולם", "מסכה ואוורור בעבודה עם צבעים, ממסים ושפכטל", "משקפי מגן בעת התזת טיח ועבודה מעל הראש"] },
-    tiling: { t: "ריצוף וחיפוי", b: ["מסכת אבק ומשקפי מגן בחיתוך אריחים — עדיף חיתוך רטוב", "ברכיות ותנוחת עבודה נכונה; הרמת שקים בזוגות", "לפנות שאריות ולשמור על רצפה יבשה למניעת החלקה"] },
-    drywall: { t: "גבס", b: ["במות ופיגומים ניידים עם בלמים נעולים ומעקות", "משקפי מגן ומסכה בעת חיתוך ושיוף", "להרים לוחות גבס בזוגות ולאחסן אותם יציבים ושוכבים"] },
-    glazing: { t: "אלומיניום וזגגות", b: ["התקנת חלונות בפתחי חזית רק עם רתמה מחוברת", "להעביר זכוכיות עם כפפות חסינות חיתוך, בזוגות או עם ואקום", "לגדר את האזור שמתחת לעבודה בחזית"] },
-    waterproof: { t: "איטום", b: ["בעבודה על גג — מעקה היקפי או רתמה מחוברת", "מבער גז: מטף זמין, בדיקת צנרת וסגירת הבלון בסיום", "כפפות ואוורור בעבודה עם חומרי איטום וממסים"] },
-    welding: { t: "ריתוך ומסגרות", b: ["היתר לעבודה בחום ומטף זמין ליד עמדת העבודה", "מסכת ריתוך, כפפות וביגוד מגן; מחיצה להגנה על אחרים", "לפנות חומרים דליקים מהאזור ולבדוק אותו בסיום העבודה"] },
-    crane: { t: "עגורן ואתתות", b: ["הרמה רק עם אתת מוסמך וקשר רציף עם מפעיל העגורן", "לבדוק אביזרי הרמה לפני שימוש — אין להשתמש באביזר פגום", "אסור לעמוד או לעבור מתחת למטען תלוי"] },
-    general: { t: "עבודה כללית / עוזר", b: ["לבצע רק את המשימה שקיבלת ממנהל העבודה", "הרמה נכונה — ברכיים כפופות וגב ישר, מטען כבד בזוגות", "לא להפעיל ציוד או כלי שלא הוסמכת להפעיל"] },
-    other: { t: "אחר", b: [] },
-  },
-  en: {
-    structure: { t: "Structure & formwork", b: ["Check stability of formwork and props before and during pouring", "Do not stand under a concrete bucket or a lifted load", "Work at slab edges only with a guardrail or an attached harness"] },
-    rebar: { t: "Rebar work", b: ["Cover protruding rebar ends with protective caps", "Work gloves and safety glasses when cutting and bending", "Do not lift long or heavy bars alone — work in pairs"] },
-    electric: { t: "Electrical work", b: ["Work only on de-energized installations — lock out and tag before starting", "Use insulated tools and test for absence of voltage before touching", "Temporary cables raised and protected, panel with a working RCD"] },
-    plumbing: { t: "Plumbing", b: ["Work in trenches and excavations only when shored or sloped", "Ventilate when using glues and solvents — no open flames nearby", "Close valves and release pressure before dismantling pipes"] },
-    plaster: { t: "Plaster & paint", b: ["Use a sound scaffold or platform with guardrails — do not work on façades from a ladder", "Mask and ventilation when working with paints, solvents and filler", "Safety glasses when spraying plaster and working overhead"] },
-    tiling: { t: "Tiling & cladding", b: ["Dust mask and safety glasses when cutting tiles — wet cutting preferred", "Knee pads and correct working posture; lift bags in pairs", "Clear offcuts and keep the floor dry to prevent slipping"] },
-    drywall: { t: "Drywall", b: ["Mobile platforms and scaffolds with locked brakes and guardrails", "Safety glasses and mask when cutting and sanding", "Lift drywall boards in pairs and store them stable and flat"] },
-    glazing: { t: "Aluminium & glazing", b: ["Install windows in façade openings only with an attached harness", "Carry glass with cut-resistant gloves, in pairs or with vacuum lifters", "Fence off the area below façade work"] },
-    waterproof: { t: "Waterproofing", b: ["On roofs — perimeter guardrail or attached harness", "Gas torch: extinguisher at hand, check hoses and close the cylinder when done", "Gloves and ventilation when working with sealants and solvents"] },
-    welding: { t: "Welding & metalwork", b: ["Hot-work permit and an extinguisher next to the workstation", "Welding mask, gloves and protective clothing; screen to protect others", "Remove flammable materials from the area and check it after finishing"] },
-    crane: { t: "Crane & signalling", b: ["Lift only with a certified signaller and constant contact with the crane operator", "Inspect lifting gear before use — do not use damaged gear", "Never stand or walk under a suspended load"] },
-    general: { t: "General labour / helper", b: ["Do only the task the foreman gave you", "Lift correctly — bend your knees, keep your back straight, heavy loads in pairs", "Do not operate equipment or tools you are not certified for"] },
-    other: { t: "Other", b: [] },
-  },
-  ar: {
-    structure: { t: "الهيكل والقوالب", b: ["افحص ثبات القوالب والدعامات قبل الصب وأثناءه", "لا تقف تحت دلو الخرسانة أو تحت حمولة مرفوعة", "اعمل على حواف السقف فقط مع درابزين أو حزام أمان مربوط"] },
-    rebar: { t: "أعمال الحديد", b: ["غطِّ أطراف الحديد البارزة بأغطية حماية", "قفازات عمل ونظارات واقية عند القص والثني", "لا ترفع القضبان الطويلة أو الثقيلة وحدك — اعمل مع زميل"] },
-    electric: { t: "أعمال الكهرباء", b: ["العمل فقط على منشأة مفصولة عن الكهرباء — قفل ووضع إشارة قبل البدء", "استخدم أدوات معزولة وتأكد من عدم وجود جهد قبل اللمس", "الكوابل المؤقتة مرفوعة ومحمية، ولوحة مع قاطع تسرب سليم"] },
-    plumbing: { t: "أعمال السباكة", b: ["اعمل في الخنادق والحفريات فقط إذا كانت مدعّمة أو مائلة", "تهوية عند استخدام الغراء والمذيبات — لا لهب مكشوف بالقرب", "أغلق المحابس وفرّغ الضغط قبل فك الأنابيب"] },
-    plaster: { t: "القصارة والدهان", b: ["سقالة أو منصة سليمة مع درابزين — لا تعمل على الواجهات من سلم", "كمامة وتهوية عند العمل بالدهانات والمذيبات والمعجون", "نظارات واقية عند رش القصارة والعمل فوق الرأس"] },
-    tiling: { t: "البلاط والتكسية", b: ["كمامة غبار ونظارات واقية عند قص البلاط — يُفضّل القص المبلل", "واقيات ركبة ووضعية عمل صحيحة؛ رفع الأكياس مع زميل", "أزل البقايا وحافظ على الأرضية جافة لمنع الانزلاق"] },
-    drywall: { t: "الجبس", b: ["منصات وسقالات متنقلة مع فرامل مقفلة ودرابزين", "نظارات واقية وكمامة عند القص والصنفرة", "ارفع ألواح الجبس مع زميل وخزّنها بشكل ثابت ومسطح"] },
-    glazing: { t: "الألمنيوم والزجاج", b: ["تركيب الشبابيك في فتحات الواجهة فقط مع حزام أمان مربوط", "انقل الزجاج بقفازات مقاومة للقطع، مع زميل أو برافعة شفط", "سيّج المنطقة تحت أعمال الواجهة"] },
-    waterproof: { t: "العزل", b: ["على السطح — درابزين محيطي أو حزام أمان مربوط", "شعلة الغاز: طفاية قريبة، فحص الخراطيم وإغلاق الأسطوانة عند الانتهاء", "قفازات وتهوية عند العمل بمواد العزل والمذيبات"] },
-    welding: { t: "اللحام والحدادة", b: ["تصريح أعمال ساخنة وطفاية حريق بجانب مكان العمل", "قناع لحام وقفازات وملابس واقية؛ حاجز لحماية الآخرين", "أزل المواد القابلة للاشتعال من المنطقة وافحصها بعد الانتهاء"] },
-    crane: { t: "الرافعة والإشارات", b: ["الرفع فقط مع مُؤشِّر مؤهَّل واتصال دائم مع مشغّل الرافعة", "افحص معدات الرفع قبل الاستخدام — لا تستخدم معدات تالفة", "ممنوع الوقوف أو المرور تحت حمولة معلّقة"] },
-    general: { t: "عمل عام / مساعد", b: ["اعمل فقط في المهمة التي أعطاك إياها مدير العمل", "ارفع بشكل صحيح — اثنِ الركبتين وظهرك مستقيم، والحمل الثقيل مع زميل", "لا تشغّل معدات أو أدوات غير مؤهَّل لتشغيلها"] },
-    other: { t: "أخرى", b: [] },
-  },
-  ru: {
-    structure: { t: "Каркас и опалубка", b: ["Проверяйте устойчивость опалубки и стоек до и во время бетонирования", "Не стойте под бадьёй с бетоном или поднятым грузом", "У края перекрытия работайте только с ограждением или пристёгнутой страховкой"] },
-    rebar: { t: "Арматурные работы", b: ["Закрывайте торчащие концы арматуры защитными колпачками", "Рабочие перчатки и защитные очки при резке и гибке", "Не поднимайте длинные или тяжёлые прутки в одиночку — работайте вдвоём"] },
-    electric: { t: "Электромонтажные работы", b: ["Работайте только на обесточенной установке — блокировка и маркировка перед началом", "Используйте изолированный инструмент и проверяйте отсутствие напряжения перед касанием", "Временные кабели подняты и защищены, щит с исправным УЗО"] },
-    plumbing: { t: "Сантехнические работы", b: ["Работайте в траншеях и котлованах только при креплении стенок или откосах", "Проветривайте при работе с клеями и растворителями — без открытого огня рядом", "Закройте вентили и сбросьте давление перед разборкой труб"] },
-    plaster: { t: "Штукатурка и покраска", b: ["Исправные леса или подмости с ограждением — не работайте на фасадах с лестницы", "Респиратор и проветривание при работе с красками, растворителями и шпаклёвкой", "Защитные очки при набрызге штукатурки и работе над головой"] },
-    tiling: { t: "Плитка и облицовка", b: ["Пылезащитная маска и очки при резке плитки — лучше мокрая резка", "Наколенники и правильная рабочая поза; мешки поднимайте вдвоём", "Убирайте обрезки и держите пол сухим, чтобы не поскользнуться"] },
-    drywall: { t: "Гипсокартон", b: ["Передвижные подмости и леса с заблокированными тормозами и ограждением", "Защитные очки и маска при резке и шлифовке", "Поднимайте листы гипсокартона вдвоём и храните их устойчиво, лёжа"] },
-    glazing: { t: "Алюминий и остекление", b: ["Монтаж окон в фасадных проёмах только с пристёгнутой страховкой", "Переносите стекло в перчатках от порезов, вдвоём или вакуумными присосками", "Оградите зону под работами на фасаде"] },
-    waterproof: { t: "Гидроизоляция", b: ["На кровле — ограждение по периметру или пристёгнутая страховка", "Газовая горелка: огнетушитель рядом, проверка шлангов, закрыть баллон по окончании", "Перчатки и проветривание при работе с изоляционными материалами и растворителями"] },
-    welding: { t: "Сварка и металлоконструкции", b: ["Наряд-допуск на огневые работы и огнетушитель рядом с рабочим местом", "Сварочная маска, перчатки и защитная одежда; экран для защиты окружающих", "Уберите горючие материалы из зоны и проверьте её после окончания работ"] },
-    crane: { t: "Кран и сигнальщик", b: ["Подъём только с аттестованным сигнальщиком и постоянной связью с крановщиком", "Проверяйте грузозахватные приспособления перед использованием — не используйте повреждённые", "Запрещено стоять или проходить под висящим грузом"] },
-    general: { t: "Разнорабочий / подсобник", b: ["Выполняйте только ту работу, которую дал прораб", "Поднимайте правильно — согните колени, спина прямая, тяжёлый груз вдвоём", "Не включайте оборудование и инструмент, к работе с которым вы не допущены"] },
-    other: { t: "Другое", b: [] },
-  },
-  ro: {
-    structure: { t: "Structură și cofraje", b: ["Verificați stabilitatea cofrajelor și popilor înainte și în timpul turnării", "Nu stați sub bena de beton sau sub o sarcină ridicată", "La marginea planșeului lucrați doar cu balustradă sau ham prins"] },
-    rebar: { t: "Fierărie-betoane", b: ["Acoperiți capetele de fier ieșite cu capace de protecție", "Mănuși de lucru și ochelari de protecție la tăiere și îndoire", "Nu ridicați singur bare lungi sau grele — lucrați în doi"] },
-    electric: { t: "Lucrări electrice", b: ["Lucrați doar pe instalații scoase de sub tensiune — blocare și etichetare înainte de început", "Folosiți scule izolate și verificați lipsa tensiunii înainte de atingere", "Cabluri provizorii ridicate și protejate, tablou cu diferențial funcțional"] },
-    plumbing: { t: "Instalații sanitare", b: ["Lucrați în șanțuri și săpături doar dacă sunt sprijinite sau taluzate", "Aerisiți când folosiți adezivi și solvenți — fără flacără deschisă în apropiere", "Închideți robinetele și eliberați presiunea înainte de demontarea țevilor"] },
-    plaster: { t: "Tencuială și vopsitorie", b: ["Schelă sau platformă sigură cu balustradă — nu lucrați pe fațade de pe scară", "Mască și aerisire când lucrați cu vopsele, solvenți și chit", "Ochelari de protecție la proiectarea tencuielii și la lucrul deasupra capului"] },
-    tiling: { t: "Gresie, faianță și placări", b: ["Mască de praf și ochelari la tăierea plăcilor — de preferat tăiere umedă", "Genunchiere și poziție corectă de lucru; ridicați sacii în doi", "Strângeți resturile și păstrați pardoseala uscată ca să nu alunecați"] },
-    drywall: { t: "Rigips", b: ["Platforme și schele mobile cu frâne blocate și balustrade", "Ochelari de protecție și mască la tăiere și șlefuire", "Ridicați plăcile de rigips în doi și depozitați-le stabil, culcate"] },
-    glazing: { t: "Tâmplărie aluminiu și sticlă", b: ["Montați ferestrele în golurile de fațadă doar cu hamul prins", "Transportați sticla cu mănuși anti-tăiere, în doi sau cu ventuze", "Îngrădiți zona de sub lucrările de fațadă"] },
-    waterproof: { t: "Hidroizolații", b: ["Pe acoperiș — balustradă perimetrală sau ham prins", "Arzător cu gaz: stingător la îndemână, verificați furtunurile și închideți butelia la final", "Mănuși și aerisire când lucrați cu materiale de izolație și solvenți"] },
-    welding: { t: "Sudură și confecții metalice", b: ["Permis de lucru cu foc și stingător lângă locul de muncă", "Mască de sudură, mănuși și îmbrăcăminte de protecție; paravan pentru protecția celorlalți", "Îndepărtați materialele inflamabile din zonă și verificați-o după terminarea lucrului"] },
-    crane: { t: "Macara și semnalizare", b: ["Ridicați doar cu semnalizator autorizat și legătură permanentă cu macaragiul", "Verificați accesoriile de ridicare înainte de folosire — nu folosiți accesorii deteriorate", "Este interzis să stați sau să treceți sub o sarcină suspendată"] },
-    general: { t: "Muncă generală / ajutor", b: ["Faceți doar sarcina primită de la șeful de lucrări", "Ridicați corect — genunchii îndoiți, spatele drept, sarcinile grele în doi", "Nu porniți echipamente sau scule pentru care nu sunteți autorizat"] },
-    other: { t: "Altele", b: [] },
-  },
-  hi: {
-    structure: { t: "ढाँचा और शटरिंग", b: ["ढलाई से पहले और उसके दौरान शटरिंग और टेकों की स्थिरता जाँचें", "कंक्रीट की बाल्टी या उठाए गए भार के नीचे खड़े न हों", "स्लैब के किनारे पर केवल रेलिंग या बंधे हुए हार्नेस के साथ काम करें"] },
-    rebar: { t: "सरिया का काम", b: ["बाहर निकले सरिया के सिरों पर सुरक्षा कैप लगाएँ", "काटते और मोड़ते समय दस्ताने और सुरक्षा चश्मा पहनें", "लंबे या भारी सरिया अकेले न उठाएँ — दो लोग मिलकर उठाएँ"] },
-    electric: { t: "बिजली का काम", b: ["केवल बिजली बंद की गई व्यवस्था पर काम करें — शुरू करने से पहले लॉक और टैग लगाएँ", "इन्सुलेटेड औज़ार इस्तेमाल करें और छूने से पहले जाँचें कि करंट नहीं है", "अस्थायी तारें ऊँची और सुरक्षित हों, पैनल में चालू RCD हो"] },
-    plumbing: { t: "प्लंबिंग", b: ["खाई और खुदाई में तभी काम करें जब दीवारों को सहारा दिया गया हो या ढलान बनी हो", "गोंद और सॉल्वेंट के साथ काम करते समय हवा आने-जाने दें — पास में खुली आग नहीं", "पाइप खोलने से पहले वाल्व बंद करें और दबाव निकालें"] },
-    plaster: { t: "प्लास्टर और पेंट", b: ["रेलिंग वाला सही मचान या प्लेटफ़ॉर्म इस्तेमाल करें — बाहरी दीवार पर सीढ़ी से काम न करें", "पेंट, सॉल्वेंट और पुट्टी के साथ काम करते समय मास्क और हवा का प्रवाह", "प्लास्टर छिड़कते और सिर के ऊपर काम करते समय सुरक्षा चश्मा"] },
-    tiling: { t: "टाइल और क्लैडिंग", b: ["टाइल काटते समय धूल का मास्क और सुरक्षा चश्मा — गीली कटिंग बेहतर है", "घुटनों के पैड और सही मुद्रा; बोरियाँ दो लोग मिलकर उठाएँ", "कटे टुकड़े हटाएँ और फिसलने से बचने के लिए फ़र्श सूखा रखें"] },
-    drywall: { t: "जिप्सम / ड्राईवॉल", b: ["चलने वाले प्लेटफ़ॉर्म और मचान के ब्रेक लॉक हों और रेलिंग लगी हो", "काटते और घिसते समय सुरक्षा चश्मा और मास्क", "जिप्सम बोर्ड दो लोग मिलकर उठाएँ और उन्हें स्थिर व लिटाकर रखें"] },
-    glazing: { t: "एल्युमिनियम और काँच", b: ["बाहरी दीवार के खुले हिस्सों में खिड़की केवल बंधे हार्नेस के साथ लगाएँ", "काँच कट-रोधी दस्तानों के साथ, दो लोग मिलकर या वैक्यूम से उठाएँ", "बाहरी दीवार के काम के नीचे वाले क्षेत्र को घेर दें"] },
-    waterproof: { t: "वॉटरप्रूफ़िंग", b: ["छत पर — चारों ओर रेलिंग या बंधा हुआ हार्नेस", "गैस टॉर्च: पास में अग्निशामक, पाइप जाँचें और काम के बाद सिलेंडर बंद करें", "वॉटरप्रूफ़िंग सामग्री और सॉल्वेंट के साथ दस्ताने और हवा का प्रवाह"] },
-    welding: { t: "वेल्डिंग और फ़ैब्रिकेशन", b: ["गर्म काम का परमिट और कार्यस्थल के पास अग्निशामक", "वेल्डिंग मास्क, दस्ताने और सुरक्षा कपड़े; दूसरों की सुरक्षा के लिए परदा", "क्षेत्र से ज्वलनशील सामग्री हटाएँ और काम ख़त्म होने के बाद जाँच करें"] },
-    crane: { t: "क्रेन और सिग्नलमैन", b: ["केवल प्रमाणित सिग्नलमैन के साथ और क्रेन ऑपरेटर से लगातार संपर्क रखते हुए भार उठाएँ", "इस्तेमाल से पहले उठाने के उपकरण जाँचें — ख़राब उपकरण इस्तेमाल न करें", "लटके हुए भार के नीचे खड़ा होना या गुज़रना मना है"] },
-    general: { t: "सामान्य काम / हेल्पर", b: ["केवल वही काम करें जो फोरमैन ने दिया है", "सही तरीके से उठाएँ — घुटने मोड़ें, पीठ सीधी रखें, भारी भार दो लोग मिलकर", "जिस उपकरण या औज़ार को चलाने की अनुमति नहीं है, उसे न चलाएँ"] },
-    other: { t: "अन्य", b: [] },
-  },
-  si: {
-    structure: { t: "ව්‍යුහය සහ ෆෝම්වර්ක්", b: ["කොන්ක්‍රීට් දැමීමට පෙර සහ අතරතුර ෆෝම්වර්ක් සහ ආධාරකවල ස්ථාවරත්වය පරීක්ෂා කරන්න", "කොන්ක්‍රීට් බාල්දියක් හෝ ඔසවන ලද බරක් යටින් නොසිටින්න", "ස්ලැබයේ දාරයේ වැඩ කරන්නේ වැටක් හෝ සම්බන්ධ කළ හාර්නස් එකක් සමඟ පමණි"] },
-    rebar: { t: "යකඩ වැඩ", b: ["පිටතට නෙරා ඇති යකඩ කෙළවර ආරක්ෂිත තොප්පිවලින් වසන්න", "කපන විට සහ නවන විට අත්වැසුම් සහ ආරක්ෂිත කණ්ණාඩි පළඳින්න", "දිග හෝ බර යකඩ කූරු තනිව ඔසවන්න එපා — දෙදෙනෙකු සමඟ වැඩ කරන්න"] },
-    electric: { t: "විදුලි වැඩ", b: ["විදුලිය විසන්ධි කළ පද්ධති මත පමණක් වැඩ කරන්න — ආරම්භයට පෙර අගුලු දමා ලේබල් කරන්න", "පරිවරණය කළ උපකරණ භාවිත කර, ස්පර්ශ කිරීමට පෙර විදුලිය නැති බව පරීක්ෂා කරන්න", "තාවකාලික කේබල් උසින් හා ආරක්ෂිතව, ක්‍රියාකාරී RCD සහිත පුවරුවක්"] },
-    plumbing: { t: "ජලනල වැඩ", b: ["කාණු සහ කැණීම්වල වැඩ කරන්නේ බිත්තිවලට ආධාරක ඇත්නම් හෝ බෑවුම් කර ඇත්නම් පමණි", "මැලියම් සහ ද්‍රාවක සමඟ වැඩ කරන විට වාතාශ්‍රය — අසල විවෘත ගින්නක් නැත", "නල ගලවීමට පෙර කපාට වසා පීඩනය මුදා හරින්න"] },
-    plaster: { t: "බදාම සහ තීන්ත", b: ["වැට සහිත නිසි පලංචියක් හෝ වේදිකාවක් — මුහුණත් මත ඉණිමඟෙන් වැඩ නොකරන්න", "තීන්ත, ද්‍රාවක සහ පුට්ටි සමඟ වැඩ කරන විට මුඛ ආවරණය සහ වාතාශ්‍රය", "බදාම ඉසින විට සහ හිසට ඉහළින් වැඩ කරන විට ආරක්ෂිත කණ්ණාඩි"] },
-    tiling: { t: "ටයිල් සහ ආවරණ", b: ["ටයිල් කපන විට දූවිලි ආවරණය සහ ආරක්ෂිත කණ්ණාඩි — තෙත් කැපීම වඩා හොඳයි", "දණහිස් ආරක්ෂක සහ නිවැරදි ඉරියව්ව; මලු දෙදෙනෙකු සමඟ ඔසවන්න", "කැබලි ඉවත් කර ලිස්සා යාම වැළැක්වීමට බිම වියළිව තබා ගන්න"] },
-    drywall: { t: "ජිප්සම් බෝඩ්", b: ["ජංගම වේදිකා සහ පලංචිවල තිරිංග අගුලු දමා වැට සවි කර තිබිය යුතුයි", "කපන සහ ඔප දමන විට ආරක්ෂිත කණ්ණාඩි සහ මුඛ ආවරණය", "ජිප්සම් පුවරු දෙදෙනෙකු සමඟ ඔසවා, ස්ථාවරව බිම තබා ගබඩා කරන්න"] },
-    glazing: { t: "ඇලුමිනියම් සහ වීදුරු", b: ["මුහුණතේ විවරවල ජනෙල් සවි කරන්නේ සම්බන්ධ කළ හාර්නස් එකක් සමඟ පමණි", "කැපීම් වළක්වන අත්වැසුම් සමඟ, දෙදෙනෙකු හෝ රික්ත උපකරණයකින් වීදුරු රැගෙන යන්න", "මුහුණත් වැඩට පහළින් ඇති ප්‍රදේශය වට කරන්න"] },
-    waterproof: { t: "ජල ආරක්ෂණ", b: ["වහලය මත — වටා වැටක් හෝ සම්බන්ධ කළ හාර්නස් එකක්", "ගෑස් පන්දම: ගිනි නිවනය ළඟින්, නල පරීක්ෂා කර අවසානයේ සිලින්ඩරය වසන්න", "ජල ආරක්ෂණ ද්‍රව්‍ය සහ ද්‍රාවක සමඟ අත්වැසුම් සහ වාතාශ්‍රය"] },
-    welding: { t: "වෑල්ඩින් සහ ලෝහ වැඩ", b: ["උණුසුම් වැඩ අවසරය සහ වැඩ කරන ස්ථානය අසල ගිනි නිවනයක්", "වෑල්ඩින් මුහුණු ආවරණය, අත්වැසුම් සහ ආරක්ෂිත ඇඳුම්; අන් අය ආරක්ෂා කිරීමට තිරයක්", "ප්‍රදේශයෙන් දැවෙන ද්‍රව්‍ය ඉවත් කර වැඩ අවසානයේ පරීක්ෂා කරන්න"] },
-    crane: { t: "දොඹකරය සහ සංඥා කරු", b: ["බර ඔසවන්නේ සහතික ලත් සංඥා කරුවෙකු සමඟ සහ දොඹකර ක්‍රියාකරු සමඟ නිරන්තර සම්බන්ධතාවයෙන් පමණි", "භාවිතයට පෙර එසවීමේ උපකරණ පරීක්ෂා කරන්න — හානි වූ උපකරණ භාවිත නොකරන්න", "එල්ලෙන බරක් යටින් සිටීම හෝ ගමන් කිරීම තහනම්"] },
-    general: { t: "සාමාන්‍ය වැඩ / සහායක", b: ["වැඩ කළමනාකරු ඔබට දුන් කාර්යය පමණක් කරන්න", "නිවැරදිව ඔසවන්න — දණහිස් නවා, පිට කෙළින් තබා, බර දේ දෙදෙනෙකු සමඟ", "ඔබට අවසර නැති උපකරණ හෝ යන්ත්‍ර ක්‍රියාත්මක නොකරන්න"] },
-    other: { t: "වෙනත්", b: [] },
-  },
-  zh: {
-    structure: { t: "主体结构和模板", b: ["浇筑前和浇筑过程中检查模板和支撑的稳定性", "不要站在混凝土料斗或吊起的重物下方", "在楼板边缘作业时，必须有护栏或系好安全带"] },
-    rebar: { t: "钢筋工", b: ["用保护帽盖住突出的钢筋头", "切割和弯曲钢筋时戴手套和护目镜", "不要独自搬运长或重的钢筋——两人一起搬"] },
-    electric: { t: "电工", b: ["只能在已断电的设备上作业——开工前上锁挂牌", "使用绝缘工具，接触前确认无电压", "临时电缆要架高并加以保护，配电箱要有正常工作的漏电保护器"] },
-    plumbing: { t: "水暖工", b: ["只有在沟槽和基坑有支护或放坡时才能进入作业", "使用胶水和溶剂时保持通风——附近不得有明火", "拆卸管道前先关闭阀门并泄压"] },
-    plaster: { t: "抹灰和油漆", b: ["使用带护栏的合格脚手架或平台——不要站在梯子上进行外墙作业", "使用油漆、溶剂和腻子时戴口罩并保持通风", "喷涂抹灰和头顶作业时戴护目镜"] },
-    tiling: { t: "贴砖和饰面", b: ["切割瓷砖时戴防尘口罩和护目镜——最好湿切", "戴护膝并保持正确姿势；袋装材料两人一起搬", "清理碎料，保持地面干燥，防止滑倒"] },
-    drywall: { t: "石膏板", b: ["移动平台和脚手架要锁住刹车并装好护栏", "切割和打磨时戴护目镜和口罩", "石膏板两人一起搬，平放稳固存放"] },
-    glazing: { t: "铝合金门窗和玻璃", b: ["在外墙洞口安装窗户时必须系好安全带", "搬运玻璃戴防割手套，两人一起或使用真空吸盘", "将外墙作业下方区域围起来"] },
-    waterproof: { t: "防水", b: ["在屋面作业——必须有周边护栏或系好安全带", "燃气喷枪：灭火器放在手边，检查软管，完工后关闭气瓶", "使用防水材料和溶剂时戴手套并保持通风"] },
-    welding: { t: "电焊和钢结构", b: ["办理动火作业许可，作业点旁配备灭火器", "戴焊接面罩、手套和防护服；设置挡板保护他人", "清除作业区域的易燃物，完工后进行检查"] },
-    crane: { t: "塔吊和信号工", b: ["只有在持证信号工指挥并与塔吊司机保持联系时才能吊装", "使用前检查吊具——不要使用损坏的吊具", "严禁站在或经过悬吊重物下方"] },
-    general: { t: "普工 / 辅助工", b: ["只做工长分配给你的工作", "正确搬运——弯曲膝盖，背部挺直，重物两人一起搬", "不要操作你没有资质的设备或工具"] },
-    other: { t: "其他", b: [] },
-  },
-};
-const TRADE_UI_KEYS = ['chooseTrade','trade','changeTrade','tradeTopic','phone','errPhone'];
-const TRADE_UI = {"he": {"chooseTrade": "בחרו את המקצוע שלכם", "trade": "מקצוע", "changeTrade": "שינוי מקצוע", "tradeTopic": "תדריך למקצוע שלך", "phone": "מספר טלפון (לא חובה)", "errPhone": "מספר טלפון לא תקין"}, "en": {"chooseTrade": "Choose your trade", "trade": "Trade", "changeTrade": "Change trade", "tradeTopic": "Briefing for your trade", "phone": "Phone number (optional)", "errPhone": "Invalid phone number"}, "ar": {"chooseTrade": "اختر مهنتك", "trade": "المهنة", "changeTrade": "تغيير المهنة", "tradeTopic": "إرشاد خاص بمهنتك", "phone": "رقم الهاتف (اختياري)", "errPhone": "رقم الهاتف غير صحيح"}, "ru": {"chooseTrade": "Выберите вашу профессию", "trade": "Профессия", "changeTrade": "Сменить профессию", "tradeTopic": "Инструктаж по вашей профессии", "phone": "Номер телефона (необязательно)", "errPhone": "Неверный номер телефона"}, "ro": {"chooseTrade": "Alegeți meseria dvs.", "trade": "Meserie", "changeTrade": "Schimbați meseria", "tradeTopic": "Instructaj pentru meseria dvs.", "phone": "Număr de telefon (opțional)", "errPhone": "Număr de telefon invalid"}, "hi": {"chooseTrade": "अपना पेशा चुनें", "trade": "पेशा", "changeTrade": "पेशा बदलें", "tradeTopic": "आपके पेशे के लिए ब्रीफ़िंग", "phone": "फ़ोन नंबर (वैकल्पिक)", "errPhone": "फ़ोन नंबर ग़लत है"}, "si": {"chooseTrade": "ඔබේ වෘත්තිය තෝරන්න", "trade": "වෘත්තිය", "changeTrade": "වෘත්තිය වෙනස් කරන්න", "tradeTopic": "ඔබේ වෘත්තියට උපදෙස්", "phone": "දුරකථන අංකය (අත්‍යවශ්‍ය නොවේ)", "errPhone": "දුරකථන අංකය වැරදියි"}, "zh": {"chooseTrade": "选择你的工种", "trade": "工种", "changeTrade": "更改工种", "tradeTopic": "你所在工种的安全交底", "phone": "电话号码（选填）", "errPhone": "电话号码无效"}};
