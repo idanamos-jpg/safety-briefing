@@ -113,3 +113,7 @@ textarea{min-height:84px;resize:vertical}
 
 @media (max-width:560px){.topbar .logo-text{display:none}.topbar{gap:6px;padding:8px 10px}.topbar .tb-btn{padding:6px 8px;font-size:13px}}
 .badge a, a.badge{text-decoration:none}
+.topic-video-wrap{margin-top:8px}
+.topic-video{display:block;width:100%;aspect-ratio:16/9;background:#0b2545;border-radius:10px}
+.vid-details{margin-top:6px}
+.vid-details summary{cursor:pointer;color:var(--brand);font-weight:600}
