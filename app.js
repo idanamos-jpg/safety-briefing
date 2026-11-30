@@ -95,6 +95,19 @@ async function route() {
 }
 
 /* ---------- כניסה / הרשמה ---------- */
+function authErrHe(e) {
+  const m = String(e?.message || e || '');
+  if (/invalid login credentials/i.test(m)) return 'אימייל או סיסמה שגויים. נרשמתם כבר? אם לא — לחצו "משתמש חדש? הרשמה".';
+  if (/email not confirmed/i.test(m)) return 'המייל עדיין לא אושר — פנו לעידן עמוס.';
+  if (/not authorized|error sending|confirmation email|smtp/i.test(m)) return 'ההרשמה נחסמה בהגדרות המייל של השרת (אישור מייל). פנו לעידן עמוס — זה מתוקן אצלו בלחיצה.';
+  if (/rate limit|too many/i.test(m)) return 'יותר מדי ניסיונות בזמן קצר. נסו שוב בעוד כשעה.';
+  if (/already registered|already been registered|user already exists/i.test(m)) return 'המייל הזה כבר רשום — לחצו "כבר רשום? כניסה", או "שכחתי סיסמה".';
+  if (/password.*(at least|6)|weak/i.test(m)) return 'הסיסמה קצרה מדי — לפחות 6 תווים.';
+  if (/invalid format|valid email|email.*invalid/i.test(m)) return 'כתובת המייל לא תקינה.';
+  if (/signups? not allowed|signup.*disabled/i.test(m)) return 'ההרשמה סגורה כרגע — פנו לעידן עמוס.';
+  if (/failed to fetch|network/i.test(m)) return 'אין חיבור לאינטרנט — נסו שוב.';
+  return 'שגיאה בהרשמה/כניסה: ' + m;
+}
 function renderLogin(mode = 'login', msg = '') {
   const signup = mode === 'signup';
   app.innerHTML = `
@@ -119,7 +132,7 @@ function renderLogin(mode = 'login', msg = '') {
   $('#share2').onclick = shareApp;
   $('#gg').onclick = async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
-    if (error) renderLogin(mode, 'כניסה עם Google לא הוגדרה עדיין: ' + error.message);
+    if (error) renderLogin(mode, 'כניסה עם Google לא הוגדרה — הירשמו עם אימייל וסיסמה.');
   };
   const fg = $('#fg');
   if (fg) fg.onclick = async () => {
@@ -134,7 +147,7 @@ function renderLogin(mode = 'login', msg = '') {
     const { data, error } = signup
       ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
       : await sb.auth.signInWithPassword({ email, password });
-    if (error) return renderLogin(mode, error.message === 'Invalid login credentials' ? 'אימייל או סיסמה שגויים' : error.message);
+    if (error) return renderLogin(mode, authErrHe(error));
     if (signup && !data.session) return renderLogin('login', '✓ נשלח מייל אימות — אשרו אותו ואז היכנסו');
   };
 }
