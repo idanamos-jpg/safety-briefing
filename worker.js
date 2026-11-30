@@ -1,3 +1,6 @@
+/*! © 2026 עידן עמוס (Idan Amos). כל הזכויות שמורות. All rights reserved.
+ *  אין להעתיק, להפיץ, לשנות או לעשות שימוש מסחרי בקוד זה ללא אישור מראש ובכתב מעידן עמוס.
+ *  No copying, distribution, modification or commercial use without prior written permission from Idan Amos. */
 /* ===== worker.js — עמוד הפועלים (QR קבוע לאתר) ===== */
 
 const UI = {
@@ -202,5 +205,6 @@ function showBriefing(r) {
   };
 }
 
+$('#app-footer').innerHTML = copyrightFooterHTML('en');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 start();

@@ -1,0 +1,30 @@
+© 2026 עידן עמוס (Idan Amos). כל הזכויות שמורות.
+
+האפליקציה "תדריך בטיחות באתר", לרבות קוד המקור, העיצוב, מבנה המערכת ומסד הנתונים,
+התכנים, נושאי הבטיחות, התרגומים והסרטונים, היא קניינו של עידן עמוס וכל הזכויות בה שמורות לו.
+
+העובדה שהקוד גלוי לציבור ב-GitHub אינה מעניקה רישיון כלשהו.
+אין להעתיק, לשכפל, להפיץ, לשנות, ליצור יצירות נגזרות, למכור, להשכיר, להציע כשירות
+או לעשות כל שימוש מסחרי באפליקציה או בחלק ממנה — אלא בתיאום ובאישור מראש ובכתב מעידן עמוס.
+
+שימוש באפליקציה המופעלת לצורך עבודה שוטפת, במסגרת שאושרה על ידי עידן עמוס, מותר.
+
+----------------------------------------------------------------------
+
+Copyright © 2026 Idan Amos. All rights reserved.
+
+"Site Safety Briefing" — including its source code, design, system and database structure,
+content, safety topics, translations and videos — is the property of Idan Amos.
+
+The public availability of this code on GitHub does not grant any license.
+No copying, reproduction, distribution, modification, derivative works, sale, rental,
+offering as a service, or any commercial use of this application or any part of it
+is permitted without prior written permission from Idan Amos.
+
+----------------------------------------------------------------------
+
+רכיבי צד שלישי (בשימוש לפי הרישיונות שלהם) / Third-party components, used under their own licenses:
+- supabase-js — MIT
+- jsPDF — MIT
+- QRCode.js (qrcodejs) — MIT
+- mammoth.js — BSD-2-Clause

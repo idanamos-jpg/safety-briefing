@@ -1,3 +1,6 @@
+/*! © 2026 עידן עמוס (Idan Amos). כל הזכויות שמורות. All rights reserved.
+ *  אין להעתיק, להפיץ, לשנות או לעשות שימוש מסחרי בקוד זה ללא אישור מראש ובכתב מעידן עמוס.
+ *  No copying, distribution, modification or commercial use without prior written permission from Idan Amos. */
 /* ===== app.js — אפליקציית המנהל ===== */
 
 const HE = Object.assign({}, {
@@ -93,11 +96,12 @@ function renderLogin(mode = 'login', msg = '') {
         <button type="button" class="btn-link" id="sw">${signup ? 'כבר רשום? כניסה' : 'משתמש חדש? הרשמה'}</button>
         ${signup ? '' : ' · <button type="button" class="btn-link" id="fg">שכחתי סיסמה</button>'}
       </p>
-      ${isStandalone() ? '' : '<p class="center" style="margin:10px 0 0"><button type="button" class="btn btn-ghost" id="inst2">📲 התקנת האפליקציה בטלפון</button></p>'}
+      <p class="center" style="margin:10px 0 0">${isStandalone() ? '' : '<button type="button" class="btn btn-ghost" id="inst2">📲 התקנה בטלפון</button> '}<button type="button" class="btn btn-ghost" id="share2">📤 שיתוף</button></p>
     </form>
   </div>`;
   $('#sw').onclick = () => renderLogin(signup ? 'login' : 'signup');
   const i2 = $('#inst2'); if (i2) i2.onclick = doInstall;
+  $('#share2').onclick = shareApp;
   $('#gg').onclick = async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) renderLogin(mode, 'כניסה עם Google לא הוגדרה עדיין: ' + error.message);
@@ -872,7 +876,7 @@ async function makePdf(b) {
   // מספרי עמודים
   pages.forEach((c, i) => {
     ctx = c.getContext('2d');
-    text(`עמוד ${i + 1} מתוך ${pages.length} · ${b.sites?.name || ''} · ${fmtDate(b.briefing_date)}`, W / 2, H - 50, { size: 18, color: '#777', align: 'center' });
+    text(`עמוד ${i + 1} מתוך ${pages.length} · ${b.sites?.name || ''} · ${fmtDate(b.briefing_date)} · ${COPYRIGHT.short}`, W / 2, H - 50, { size: 18, color: '#777', align: 'center' });
   });
 
   const { jsPDF } = window.jspdf;
@@ -925,6 +929,37 @@ async function doInstall() {
        <p class="small muted">בדפדפן Samsung Internet: תפריט ☰ ← "הוספת דף אל" ← "מסך הבית".</p>`);
 }
 $('#install-btn').onclick = doInstall;
+
+/* ---------- שיתוף האפליקציה ---------- */
+function appUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+async function shareApp() {
+  const url = appUrl();
+  const text = 'תדריך בטיחות באתר — אפליקציה לתדריכי בטיחות יומיים וחתימות פועלים ב-8 שפות.\n' + COPYRIGHT.short + '. שימוש מסחרי בתיאום מראש בלבד.';
+  if (navigator.share) {
+    try { await navigator.share({ title: 'תדריך בטיחות באתר', text, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const m = modal('📤 שיתוף האפליקציה', `
+    <div class="qr-box" id="sqr"></div>
+    <p class="small" dir="ltr" style="word-break:break-all;text-align:center">${esc(url)}</p>
+    <div class="row" style="justify-content:center">
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text + '\n' + url)}">וואטסאפ</a>
+      <a class="btn btn-ghost" href="mailto:?subject=${encodeURIComponent('תדריך בטיחות באתר')}&body=${encodeURIComponent(text + '\n' + url)}">מייל</a>
+      <button class="btn btn-ghost" id="scp">העתקת קישור</button>
+    </div>
+    <p class="small muted center" style="margin-top:12px">${esc(COPYRIGHT.short)} · שימוש מסחרי רק בתיאום ובאישור מראש ובכתב</p>`);
+  new QRCode($('#sqr', m.el), { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+  $('#scp', m.el).onclick = async () => { try { await navigator.clipboard.writeText(url); toast('הקישור הועתק'); } catch (_) { prompt('העתיקו:', url); } };
+}
+$('#share-btn').onclick = shareApp;
+
+/* ---------- זכויות יוצרים: כותרת תחתונה ---------- */
+function showTerms() {
+  modal('© זכויות יוצרים ותנאי שימוש', `<p style="line-height:1.8">${esc(COPYRIGHT.full)}</p>
+    <p class="small muted" dir="ltr" style="text-align:left">${esc(COPYRIGHT.en)}</p>`);
+}
+$('#app-footer').innerHTML = copyrightFooterHTML('he') + '<button class="btn-link" id="terms-link">זכויות ותנאי שימוש</button>';
+$('#terms-link').onclick = showTerms;
 refreshInstallBtn();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 

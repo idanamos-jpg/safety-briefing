@@ -1,3 +1,6 @@
+/*! © 2026 עידן עמוס (Idan Amos). כל הזכויות שמורות. All rights reserved.
+ *  אין להעתיק, להפיץ, לשנות או לעשות שימוש מסחרי בקוד זה ללא אישור מראש ובכתב מעידן עמוס.
+ *  No copying, distribution, modification or commercial use without prior written permission from Idan Amos. */
 /* ===== shared.js — תרגומים, כלים משותפים, משטח חתימה ===== */
 
 const LANGS = [
@@ -430,3 +433,19 @@ const TRADES = {
 };
 const TRADE_UI_KEYS = ['chooseTrade','trade','changeTrade','tradeTopic','phone','errPhone'];
 const TRADE_UI = {"he": {"chooseTrade": "בחרו את המקצוע שלכם", "trade": "מקצוע", "changeTrade": "שינוי מקצוע", "tradeTopic": "תדריך למקצוע שלך", "phone": "מספר טלפון (לא חובה)", "errPhone": "מספר טלפון לא תקין"}, "en": {"chooseTrade": "Choose your trade", "trade": "Trade", "changeTrade": "Change trade", "tradeTopic": "Briefing for your trade", "phone": "Phone number (optional)", "errPhone": "Invalid phone number"}, "ar": {"chooseTrade": "اختر مهنتك", "trade": "المهنة", "changeTrade": "تغيير المهنة", "tradeTopic": "إرشاد خاص بمهنتك", "phone": "رقم الهاتف (اختياري)", "errPhone": "رقم الهاتف غير صحيح"}, "ru": {"chooseTrade": "Выберите вашу профессию", "trade": "Профессия", "changeTrade": "Сменить профессию", "tradeTopic": "Инструктаж по вашей профессии", "phone": "Номер телефона (необязательно)", "errPhone": "Неверный номер телефона"}, "ro": {"chooseTrade": "Alegeți meseria dvs.", "trade": "Meserie", "changeTrade": "Schimbați meseria", "tradeTopic": "Instructaj pentru meseria dvs.", "phone": "Număr de telefon (opțional)", "errPhone": "Număr de telefon invalid"}, "hi": {"chooseTrade": "अपना पेशा चुनें", "trade": "पेशा", "changeTrade": "पेशा बदलें", "tradeTopic": "आपके पेशे के लिए ब्रीफ़िंग", "phone": "फ़ोन नंबर (वैकल्पिक)", "errPhone": "फ़ोन नंबर ग़लत है"}, "si": {"chooseTrade": "ඔබේ වෘත්තිය තෝරන්න", "trade": "වෘත්තිය", "changeTrade": "වෘත්තිය වෙනස් කරන්න", "tradeTopic": "ඔබේ වෘත්තියට උපදෙස්", "phone": "දුරකථන අංකය (අත්‍යවශ්‍ය නොවේ)", "errPhone": "දුරකථන අංකය වැරදියි"}, "zh": {"chooseTrade": "选择你的工种", "trade": "工种", "changeTrade": "更改工种", "tradeTopic": "你所在工种的安全交底", "phone": "电话号码（选填）", "errPhone": "电话号码无效"}};
+
+
+/* ---------- זכויות יוצרים ---------- */
+const COPYRIGHT = {
+  year: '2026',
+  owner: 'עידן עמוס',
+  ownerEn: 'Idan Amos',
+  short: '© 2026 עידן עמוס · כל הזכויות שמורות',
+  full: 'האפליקציה "תדריך בטיחות באתר", לרבות הקוד, העיצוב, מבנה המערכת, התכנים והתרגומים, היא קניינו של עידן עמוס וכל הזכויות בה שמורות לו. השימוש מותר לצורך עבודה שוטפת במסגרת שאושרה. אין להעתיק, לשכפל, להפיץ, לשנות, למכור, להשכיר או לעשות כל שימוש מסחרי באפליקציה או בחלק ממנה — אלא בתיאום ובאישור מראש ובכתב מעידן עמוס.',
+  en: '© 2026 Idan Amos. All rights reserved. Commercial use only with prior written permission.',
+};
+function copyrightFooterHTML(lang = 'he') {
+  return lang === 'he'
+    ? `<div>${esc(COPYRIGHT.short)}</div><div>שימוש מסחרי — רק בתיאום ובאישור מראש ובכתב מעידן עמוס</div>`
+    : `<div dir="ltr">${esc(COPYRIGHT.en)}</div><div>${esc(COPYRIGHT.short)}</div>`;
+}
