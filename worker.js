@@ -29,6 +29,7 @@ if (siteId && UUID_RE.test(siteId)) store.set('sb_last_site', siteId);
 else siteId = store.get('sb_last_site');
 let lang = store.get('sb_lang');
 
+const INACTIVE_UI = {"he": "האתר אינו פעיל כרגע. פנו למנהל העבודה.", "en": "This site is not active at the moment. Please contact the foreman.", "ar": "هذا الموقع غير مفعّل حالياً. توجّه إلى مدير العمل.", "ru": "Этот объект сейчас неактивен. Обратитесь к прорабу.", "ro": "Acest șantier nu este activ momentan. Adresați-vă șefului de lucrări.", "hi": "यह साइट अभी सक्रिय नहीं है। फोरमैन से संपर्क करें।", "si": "මෙම වැඩබිම දැනට ක්‍රියාත්මක නැත. වැඩ කළමනාකරු හමුවන්න.", "zh": "该工地目前未启用。请联系工长。"};
 function T() { return Object.assign({}, UI[lang] || UI.he, TRADE_UI[lang] || TRADE_UI.he); }
 let trade = store.get('sb_trade');
 function applyLang() {
@@ -131,6 +132,10 @@ function showBriefing(r) {
   if (!trade && r && r.briefing && r.briefing.status === 'open') return renderTradePicker(r);
   const t = T();
   if (r.site_name) $('#tb-title').textContent = r.site_name;
+  if (r.error === 'inactive') {
+    app.innerHTML = `<div class="card center"><div class="big-icon">⏸️</div><p>${esc(INACTIVE_UI[lang] || INACTIVE_UI.he)}</p></div>${footerLinks()}`;
+    return bindFooter();
+  }
   if (r.error === 'no_briefing' || !r.briefing) {
     app.innerHTML = `<div class="card center"><div class="big-icon">📋</div><p>${esc(t.noBriefing)}</p></div>${footerLinks()}`;
     return bindFooter();
@@ -197,6 +202,7 @@ function showBriefing(r) {
       return;
     }
     if (res.error === 'duplicate') return ctl.showError(t.duplicate);
+    if (res.error === 'inactive') return showBriefing({ error: 'inactive' });
     if (res.error === 'closed') { b.status = 'closed'; return showBriefing(r); }
     if (res.error === 'bad_password') { store.del(pwKey()); return renderPassword(t.wrongPw); }
     if (res.error === 'no_briefing') return loadBriefing();

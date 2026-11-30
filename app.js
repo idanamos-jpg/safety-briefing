@@ -15,6 +15,10 @@ const ERR = {
   manager_signature_required: 'חובה שם וחתימת מנהל לפני סגירה',
   password_too_short: 'סיסמת אתר — לפחות 4 תווים',
   site_not_owned: 'האתר לא שייך למשתמש',
+  account_inactive: 'החשבון אינו פעיל — לתיאום פנו לעידן עמוס',
+  site_limit_reached: 'הגעת למספר האתרים המרבי בחשבון — לתיאום פנו לעידן עמוס',
+  cannot_block_self: 'אי אפשר לחסום את החשבון שלך',
+  not_admin: 'אין הרשאת מנהל',
 };
 function errMsg(e) {
   if (!e) return 'שגיאה';
@@ -25,7 +29,7 @@ function errMsg(e) {
 
 const tradeTags = arr => (arr || []).map(k => `<span class="tag">${TRADE_ICONS[k] || ''} ${esc(tradeName(k))}</span>`).join('');
 const app = $('#app');
-let sb = null, user = null, pollTimer = null;
+let sb = null, user = null, pollTimer = null, account = null;
 
 function toast(msg, bad = false) {
   const d = document.createElement('div'); d.className = 'toast' + (bad ? ' bad' : ''); d.textContent = msg;
@@ -53,17 +57,28 @@ async function init() {
   user = data.session?.user || null;
   sb.auth.onAuthStateChange((_ev, session) => {
     const was = user?.id; user = session?.user || null;
-    if (was !== user?.id) route();
+    if (was !== user?.id) { account = null; route(); }
   });
   $('#logout').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; };
   window.addEventListener('hashchange', route);
   route();
 }
 
-function route() {
+async function loadAccount() {
+  const { data, error } = await sb.rpc('my_account');
+  account = error ? { status: 'error', active: false, error: error.message } : data;
+  const ab = $('#admin-btn');
+  ab.hidden = !account.is_admin;
+  ab.innerHTML = '🛡️ ניהול' + (account.pending_count ? ` <span class="pill">${account.pending_count}</span>` : '');
+}
+async function route() {
   clearInterval(pollTimer);
   $('#topbar').hidden = !user;
   if (!user) return renderLogin();
+  if (!account) { loading(); await loadAccount(); }
+  if (!account.active) { $$('.tb-nav').forEach(b => b.hidden = true); return renderAccountGate(); }
+  $$('.tb-nav').forEach(b => b.hidden = false);
+  if ((location.hash || '').startsWith('#/admin')) return account.is_admin ? renderAdmin() : (location.hash = '#/');
   const full = location.hash.replace(/^#/, '') || '/';
   const [h, qs] = full.split('?');
   const q = new URLSearchParams(qs || '');
@@ -122,6 +137,106 @@ function renderLogin(mode = 'login', msg = '') {
     if (error) return renderLogin(mode, error.message === 'Invalid login credentials' ? 'אימייל או סיסמה שגויים' : error.message);
     if (signup && !data.session) return renderLogin('login', '✓ נשלח מייל אימות — אשרו אותו ואז היכנסו');
   };
+}
+
+/* ---------- חשבון לא פעיל: ממתין לאישור / חסום / פג תוקף ---------- */
+function renderAccountGate() {
+  const a = account || {};
+  let icon = '⏳', title = 'ההרשמה התקבלה וממתינה לאישור', body = 'השימוש באפליקציה מחייב אישור של עידן עמוס. מלאו את הפרטים ונחזור אליכם.';
+  if (a.status === 'blocked') { icon = '⛔'; title = 'החשבון חסום'; body = 'הגישה לחשבון הופסקה. לתיאום פנו לעידן עמוס.'; }
+  else if (a.expired) { icon = '📅'; title = 'תוקף הגישה הסתיים'; body = `הגישה הייתה בתוקף עד ${fmtDate(a.access_until)}. לחידוש פנו לעידן עמוס.`; }
+  else if (a.status === 'error' || a.status === 'missing') { icon = '⚠️'; title = 'לא ניתן לטעון את פרטי החשבון'; body = 'נסו לרענן את הדף. אם הבעיה חוזרת — פנו לעידן עמוס.'; }
+  const showForm = a.status === 'pending';
+  app.innerHTML = `
+    <div style="max-width:480px;margin:24px auto">
+      <div class="card center"><div class="big-icon">${icon}</div><h1>${esc(title)}</h1><p>${esc(body)}</p>
+        <p class="small muted">${esc(user?.email || '')}</p></div>
+      ${showForm ? `<form class="card" id="raf">
+        <h2>פרטים לבקשת גישה</h2>
+        ${a.requested_at ? `<div class="alert ok small">הבקשה נשלחה ב-${fmtDateTime(a.requested_at)}. אפשר לעדכן פרטים.</div>` : ''}
+        <label class="fld"><span>שם מלא</span><input id="ra-n" required maxlength="100" value="${esc(a.full_name || '')}"></label>
+        <label class="fld"><span>חברה / ארגון</span><input id="ra-o" maxlength="100" value="${esc(a.org_name || '')}"></label>
+        <label class="fld"><span>טלפון</span><input id="ra-p" type="tel" dir="ltr" maxlength="30" value="${esc(a.phone || '')}"></label>
+        <button class="btn btn-block">שליחת בקשה</button>
+      </form>` : ''}
+      <p class="center"><button class="btn btn-ghost" id="ga-refresh">🔄 בדיקה מחדש</button></p>
+    </div>`;
+  $('#ga-refresh').onclick = async () => { account = null; route(); };
+  const f = $('#raf');
+  if (f) f.onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.rpc('request_access', { p_full_name: $('#ra-n').value, p_org: $('#ra-o').value, p_phone: $('#ra-p').value });
+    if (error) return toast(errMsg(error), true);
+    toast('הבקשה נשלחה'); account = null; route();
+  };
+}
+
+/* ---------- מסך שליטה למנהל-על ---------- */
+async function renderAdmin() {
+  loading();
+  const [{ data: users, error }, { data: settings }] = await Promise.all([sb.rpc('admin_list_users'), sb.rpc('admin_settings', {})]);
+  if (error) { app.innerHTML = `<div class="card alert bad">${esc(errMsg(error))}</div>`; return; }
+  const filter = sessionStorage.getItem('sb_admin_filter') || 'all';
+  const counts = { all: users.length, pending: 0, active: 0, blocked: 0 };
+  const today = todayIL();
+  users.forEach(u => { counts[u.status]++; });
+  const stLabel = { pending: 'ממתין לאישור', active: 'פעיל', blocked: 'חסום' };
+  const stCls = { pending: 'open', active: 'closed', blocked: 'bad' };
+  const shown = users.filter(u => filter === 'all' || u.status === filter);
+  app.innerHTML = `
+    <h1>🛡️ מסך שליטה — משתמשי האפליקציה</h1>
+    <div class="card">
+      <label class="check" style="margin:0"><input type="checkbox" id="req-appr" ${settings?.require_approval ? 'checked' : ''}>
+        <span><b>אישור ידני למשתמשים חדשים</b> — משתמש שנרשם ממתין לאישור שלך לפני שיוכל להשתמש באפליקציה</span></label>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      ${['all', 'pending', 'active', 'blocked'].map(k => `<button class="btn ${filter === k ? 'btn-navy' : 'btn-ghost'}" data-f="${k}">${{ all: 'הכל', pending: 'ממתינים', active: 'פעילים', blocked: 'חסומים' }[k]} (${counts[k]})</button>`).join('')}
+    </div>
+    <p class="small muted">לכל משתמש רואים מספרים בלבד — אין גישה לתוכן התדריכים, לתמונות או לחתימות שלו. חסימה נאכפת בשרת: משתמש חסום לא רואה ולא יוצר כלום, והפועלים באתרים שלו יקבלו הודעה שהאתר לא פעיל.</p>
+    ${shown.map(u => {
+      const expired = u.access_until && u.access_until < today;
+      return `<div class="card" data-u="${u.user_id}">
+        <div class="row"><div class="grow">
+            <div style="font-weight:700">${esc(u.full_name || u.email || '')} ${u.is_admin ? '<span class="tag">🛡️ מנהל-על (אתה)</span>' : ''}</div>
+            <div class="small muted" dir="ltr" style="text-align:right">${esc(u.email || '')}</div>
+            ${u.org_name || u.phone ? `<div class="small">${esc(u.org_name || '')}${u.phone ? ` · <a href="tel:${esc(u.phone.replace(/[^+0-9]/g, ''))}" dir="ltr" style="unicode-bidi:isolate">${esc(u.phone)}</a>` : ''}</div>` : ''}
+          </div>
+          <span class="badge ${stCls[u.status]}">${stLabel[u.status]}${expired ? ' · פג תוקף' : ''}</span></div>
+        <div class="small muted" style="margin:6px 0">נרשם ${fmtDateTime(u.created_at).slice(0, 10)} · כניסה אחרונה ${u.last_sign_in_at ? fmtDateTime(u.last_sign_in_at).slice(0, 16) : '—'}${u.requested_at ? ` · ביקש גישה ${fmtDateTime(u.requested_at).slice(0, 10)}` : ''}</div>
+        <div class="row small" style="gap:6px;margin-bottom:8px">
+          <span class="tag">🏗️ ${u.sites} אתרים</span><span class="tag">📋 ${u.briefings} תדריכים</span><span class="tag">✍️ ${u.signatures} חתימות</span>
+          <span class="tag">פעילות אחרונה: ${u.last_activity ? fmtDateTime(u.last_activity).slice(0, 10) : '—'}</span>
+        </div>
+        <div class="grid2">
+          <label class="fld"><span>גישה בתוקף עד (ריק = ללא הגבלה)</span><input type="date" class="u-until" value="${u.access_until || ''}"></label>
+          <label class="fld"><span>מספר אתרים מרבי (ריק = ללא הגבלה)</span><input type="number" min="0" class="u-max" value="${u.max_sites ?? ''}"></label>
+        </div>
+        <label class="fld"><span>הערות (נראות רק לך)</span><textarea class="u-notes" style="min-height:50px" maxlength="2000">${esc(u.notes || '')}</textarea></label>
+        <div class="row">
+          ${u.is_admin ? '' : (u.status !== 'active' ? `<button class="btn" data-act="active">✓ ${u.status === 'pending' ? 'אישור' : 'הפעלה מחדש'}</button>` : '')}
+          ${u.is_admin || u.status === 'blocked' ? '' : `<button class="btn btn-danger" data-act="blocked">⛔ חסימה</button>`}
+          <button class="btn btn-ghost" data-act="save">💾 שמירת הגדרות</button>
+        </div>
+      </div>`;
+    }).join('') || '<div class="card center muted">אין משתמשים בקטגוריה הזו</div>'}`;
+  $$('[data-f]').forEach(b => b.onclick = () => { sessionStorage.setItem('sb_admin_filter', b.dataset.f); renderAdmin(); });
+  $('#req-appr').onchange = async e => {
+    const { error } = await sb.rpc('admin_settings', { p_require_approval: e.target.checked });
+    error ? toast(errMsg(error), true) : toast(e.target.checked ? 'משתמשים חדשים ימתינו לאישור' : 'משתמשים חדשים יקבלו גישה מיד');
+  };
+  $$('[data-u] [data-act]').forEach(btn => btn.onclick = async () => {
+    const card = btn.closest('[data-u]'), u = users.find(x => x.user_id === card.dataset.u);
+    const act = btn.dataset.act, status = act === 'save' ? u.status : act;
+    if (act === 'blocked' && !confirm(`לחסום את ${u.full_name || u.email}? הוא לא יוכל להשתמש באפליקציה, והפועלים באתרים שלו יקבלו הודעה שהאתר לא פעיל.`)) return;
+    const maxv = $('.u-max', card).value.trim();
+    const { error } = await sb.rpc('admin_update_user', {
+      p_user: u.user_id, p_status: status, p_access_until: $('.u-until', card).value || null,
+      p_max_sites: maxv === '' ? null : parseInt(maxv, 10), p_notes: $('.u-notes', card).value || null,
+    });
+    if (error) return toast(errMsg(error), true);
+    toast({ active: 'המשתמש פעיל', blocked: 'המשתמש נחסם', save: 'נשמר' }[act]);
+    await loadAccount(); renderAdmin();
+  });
 }
 
 /* ---------- דשבורד ---------- */

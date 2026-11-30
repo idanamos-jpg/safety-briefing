@@ -31,7 +31,7 @@ h3{font-size:16px;margin:0 0 6px}
 @media (max-width:560px){.grid2{grid-template-columns:1fr}}
 .fld{display:block;margin-bottom:14px}
 .fld > span{display:block;font-weight:600;margin-bottom:6px;font-size:15px}
-input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input:not([type]),select,textarea{
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=number],input[type=tel],input:not([type]),select,textarea{
   width:100%;border:1px solid #cfd5df;border-radius:10px;padding:11px 12px;background:#fff;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(242,140,0,.18)}
 textarea{min-height:84px;resize:vertical}
@@ -127,3 +127,7 @@ textarea{min-height:84px;resize:vertical}
 
 .app-footer{max-width:860px;margin:0 auto;padding:6px 14px 28px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
 .app-footer .btn-link{font-size:12px;color:var(--muted)}
+
+.pill{display:inline-block;background:var(--brand);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;font-weight:700;margin-inline-start:4px}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}
+.topbar{flex-wrap:wrap}
