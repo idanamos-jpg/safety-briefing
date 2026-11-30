@@ -118,8 +118,9 @@ function renderLogin(mode = 'login', msg = '') {
       <label class="fld"><span>אימייל</span><input type="email" id="em" required autocomplete="email" dir="ltr"></label>
       <label class="fld"><span>סיסמה</span><input type="password" id="pw" required minlength="6" autocomplete="${signup ? 'new-password' : 'current-password'}" dir="ltr"></label>
       <button class="btn btn-block" id="lb">${signup ? 'הרשמה' : 'כניסה'}</button>
-      <div class="divider">או</div>
-      <button type="button" class="btn btn-outline btn-block" id="gg"><b style="color:#4285f4">G</b> המשך עם Google</button>
+      ${window.APP_CONFIG.GOOGLE_LOGIN ? `<div class="divider">או</div>
+      <button type="button" class="btn btn-outline btn-block" id="gg"><b style="color:#4285f4">G</b> המשך עם Google</button>` : ''}
+      ${signup ? '' : '<p class="small muted center" style="margin:10px 0 0">משתמש חדש? לחצו "הרשמה" למטה — עם אימייל וסיסמה.</p>'}
       <p class="center small" style="margin-bottom:0">
         <button type="button" class="btn-link" id="sw">${signup ? 'כבר רשום? כניסה' : 'משתמש חדש? הרשמה'}</button>
         ${signup ? '' : ' · <button type="button" class="btn-link" id="fg">שכחתי סיסמה</button>'}
@@ -130,7 +131,7 @@ function renderLogin(mode = 'login', msg = '') {
   $('#sw').onclick = () => renderLogin(signup ? 'login' : 'signup');
   const i2 = $('#inst2'); if (i2) i2.onclick = doInstall;
   $('#share2').onclick = shareApp;
-  $('#gg').onclick = async () => {
+  if ($('#gg')) $('#gg').onclick = async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) renderLogin(mode, 'כניסה עם Google לא הוגדרה — הירשמו עם אימייל וסיסמה.');
   };
