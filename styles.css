@@ -122,6 +122,8 @@ textarea{min-height:84px;resize:vertical}
 .vid-details summary{cursor:pointer;color:var(--brand);font-weight:600}
 
 .trade-grid button{font-size:16px;min-height:84px;line-height:1.3;padding:8px}
+.topic.weather-topic{border-inline-start-color:#2b7bd6;background:#eaf3fd}
+.badge.wx{background:#dbeafe;color:#1d5fa8}
 .topic.trade-topic{border-inline-start-color:var(--navy);background:#eef3fb}
 .tag{display:inline-block;background:#eef2f8;color:var(--navy);border-radius:999px;padding:1px 8px;font-size:12px;margin:2px 2px 0 0;font-weight:600}
 

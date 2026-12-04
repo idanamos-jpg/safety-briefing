@@ -163,7 +163,7 @@ function showBriefing(r) {
     <div class="card">
       <h2>${esc(t.topics)}</h2>
       ${trade ? `<div class="row small" style="margin-bottom:8px"><span>${esc(t.trade)}: <b>${TRADE_ICONS[trade] || ''} ${esc(tradeName(trade, lang))}</b></span><button class="btn-link" id="chg-trade">${esc(t.changeTrade)}</button></div>` : ''}
-      ${topicList.map(tp => `<div class="topic${tp.tradeTopic ? ' trade-topic' : ''}" ${tp.fallback ? 'dir="rtl"' : ''}>${tp.tradeTopic ? `<div class="small" style="font-weight:700;color:var(--brand-d)">${esc(t.tradeTopic)}</div>` : ''}<h3>${tp.icon} ${esc(tp.t)}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${topicVideoHTML(tp.video)}</div>`).join('')}
+      ${topicList.map(tp => `<div class="topic${tp.tradeTopic ? ' trade-topic' : ''}${tp.weather ? ' weather-topic' : ''}" ${tp.fallback ? 'dir="rtl"' : ''}>${tp.tradeTopic ? `<div class="small" style="font-weight:700;color:var(--brand-d)">${esc(t.tradeTopic)}</div>` : ''}${tp.weather ? `<div class="small" style="font-weight:700;color:#1d5fa8">${esc(WEATHER_LABEL[lang] || WEATHER_LABEL.he)}</div>` : ''}<h3>${tp.icon} ${esc(tp.t)}</h3><ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${topicVideoHTML(tp.video)}</div>`).join('')}
       ${b.notes ? `<h3 style="margin-top:14px">${esc(t.notes)}</h3><div class="small muted">${esc(t.notesOrig)}</div><div class="notes-box" dir="auto">${esc(b.notes)}</div>` : ''}
     </div>
     ${action}

@@ -396,6 +396,37 @@ const TOPIC_POSTER = {
   zh: '扫描二维码，输入工地密码，签署今日安全交底',
 };
 
+/* ---------- תחזית להיום (Open-Meteo, חינמי, ללא מפתח) ---------- */
+function getPos() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res(p.coords), () => res(null), { timeout: 8000, maximumAge: 3600e3 });
+  });
+}
+async function fetchForecastToday() {
+  const c = await getPos();
+  const lat = c ? c.latitude.toFixed(3) : '32.08', lon = c ? c.longitude.toFixed(3) : '34.78';
+  const where = c ? 'לפי המיקום שלך' : 'תל אביב (המיקום לא אושר)';
+  const tz = '&timezone=Asia%2FJerusalem&forecast_days=1';
+  const [w, a] = await Promise.all([
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,weather_code${tz}`).then(r => r.json()),
+    fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=pm10,dust${tz}`).then(r => r.json()).catch(() => null),
+  ]);
+  const d = w.daily; if (!d) throw new Error('no data');
+  const tmax = d.temperature_2m_max[0], rain = d.precipitation_sum[0] || 0, pop = d.precipitation_probability_max[0] || 0;
+  const gust = d.wind_gusts_10m_max[0] || 0, code = d.weather_code[0];
+  const max = arr => Math.max(0, ...((arr || []).filter(x => x != null)));
+  const pm10 = a && a.hourly ? max(a.hourly.pm10) : 0, dust = a && a.hourly ? max(a.hourly.dust) : 0;
+  const flags = {
+    rain: rain >= 1 || pop >= 50 || code >= 95,
+    wind: gust >= 50,
+    heat: tmax >= 32,
+    haze: pm10 >= 150 || dust >= 100,
+  };
+  const summary = `עד ${Math.round(tmax)}°, גשם ${rain.toFixed(1)} מ"מ (${pop}%), משבי רוח עד ${Math.round(gust)} קמ"ש` + (a && a.hourly ? `, PM10 עד ${Math.round(pm10)}` : '');
+  return { flags, summary, where };
+}
+
 /* ---------- תדריך חדש ---------- */
 async function renderNew(preSite = null, preTopic = null) {
   loading();
@@ -434,6 +465,12 @@ async function renderNew(preSite = null, preTopic = null) {
       <div class="fld"><span>נושאי בטיחות</span>
         <div class="topic-pick">${TOPIC_KEYS.map(k => `<label><input type="checkbox" name="tp" value="${k}" ${!lastTopics || lastTopics.includes(k) ? 'checked' : ''}> ${TOPIC_ICONS[k]} ${esc(TOPICS.he[k].t)}</label>`).join('')}</div>
       </div>
+      <div class="fld weather-fld"><span>🌦️ מזג האוויר היום <span class="small muted">(אופציונלי — מתווסף לראש התדריך בכל השפות)</span></span>
+        <div class="topic-pick">${WEATHER_KEYS.map(k => `<label><input type="checkbox" name="wx" value="${k}"> ${WEATHER_ICONS[k]} ${esc(WEATHER.he[k].t)}</label>`).join('')}</div>
+        <div class="row" style="margin-top:8px;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn btn-ghost" id="wxf">📡 בדיקת תחזית להיום וסימון אוטומטי</button><span class="small muted" id="wxs"></span></div>
+        <details id="wxd" style="margin-top:6px"><summary class="small" style="cursor:pointer">👁️ מה הפועלים יקראו</summary><div id="wxp" class="small"></div></details>
+        <label class="fld" style="margin-top:8px"><span class="small">הנחיות נוספות למזג האוויר (אופציונלי) — שורה לכל הנחיה, יתורגמו אוטומטית</span><textarea id="wxe" placeholder="לדוגמה: עבודות איטום בגג נדחות למחר&#10;משאבה נוספת הוצבה במרתף -2"></textarea></label>
+      </div>
       <div class="fld"><span>📚 תכני תדריך מהספרייה שלי</span>
         ${library.length ? `<div class="topic-pick">${library.map(c => `<label><input type="checkbox" name="ct" value="${c.id}" ${lastCustom.includes(c.id) ? 'checked' : ''}> 📄 ${esc(c.title)}${missingLangs(c.content).length ? ' <span class="badge open">חסר תרגום</span>' : ''}${(c.content.trades || []).length ? '<br>' + tradeTags(c.content.trades) : ''}</label>`).join('')}</div>` : '<div class="small muted">עוד אין תכנים בספרייה.</div>'}
         <a class="btn-link small" href="#/library/new">➕ כתיבה / העלאה של תוכן חדש לספרייה</a>
@@ -448,13 +485,33 @@ async function renderNew(preSite = null, preTopic = null) {
   const sel = $('#site');
   const syncNew = () => { $('#newsite').hidden = sel.value !== '__new'; };
   sel.onchange = syncNew; if (!sites.length) { sel.value = '__new'; } syncNew();
+  const wxPreview = () => {
+    const ks = $$('input[name=wx]:checked').map(i => i.value);
+    $('#wxp').innerHTML = ks.length ? ks.map(k => `<b>${WEATHER_ICONS[k]} ${esc(WEATHER.he[k].t)}</b><ul style="margin:4px 0 8px">${WEATHER.he[k].b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('') : '<span class="muted">לא נבחר מזג אוויר</span>';
+  };
+  $$('input[name=wx]').forEach(i => i.onchange = wxPreview); wxPreview();
+  $('#wxf').onclick = async () => {
+    const st = $('#wxs'); st.textContent = 'בודק תחזית…'; $('#wxf').disabled = true;
+    try {
+      const f = await fetchForecastToday();
+      Object.entries(f.flags).forEach(([k, v]) => { const i = $(`input[name=wx][value=${k}]`); if (i) i.checked = v; });
+      wxPreview();
+      st.textContent = `${f.where}: ${f.summary}` + (Object.values(f.flags).some(Boolean) ? ' — סומנו התנאים הרלוונטיים, אפשר לשנות' : ' — לא זוהו תנאים חריגים');
+    } catch (e) { st.textContent = 'לא ניתן לקבל תחזית כרגע — סמנו ידנית'; }
+    $('#wxf').disabled = false;
+  };
   $('#bf').onsubmit = async e => {
     e.preventDefault();
     const err = m => { $('#be').textContent = m; $('#be').hidden = false; };
     const topics = $$('input[name=tp]:checked').map(i => i.value);
     const customIds = $$('input[name=ct]:checked').map(i => i.value);
-    if (!topics.length && !customIds.length) return err('בחרו לפחות נושא אחד');
-    const custom_topics = customIds.map(id => { const c = library.find(x => x.id === id); return Object.assign({ id }, c.content); });
+    const wx = $$('input[name=wx]:checked').map(i => i.value);
+    const wxExtra = parseLines($('#wxe').value);
+    if (!topics.length && !customIds.length && !wx.length && !wxExtra.length) return err('בחרו לפחות נושא אחד');
+    const custom_topics = [
+      ...wx.map(weatherTopic),
+      ...customIds.map(id => { const c = library.find(x => x.id === id); return Object.assign({ id }, c.content); }),
+    ];
     const recips = $('#rc').value.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
     const bad = recips.filter(r => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r));
     if (bad.length) return err('כתובת מייל לא תקינה: ' + bad.join(', '));
@@ -468,6 +525,15 @@ async function renderNew(preSite = null, preTopic = null) {
       siteId = data;
     }
     if (!siteId) { $('#bs').disabled = false; return err('בחרו אתר'); }
+    if (wxExtra.length) {
+      const ex = { weather: 'extra', icon: WEATHER_ICONS.extra, trades: [], he: { t: WEATHER_EXTRA_T.he, b: wxExtra } };
+      $('#bs').textContent = 'מתרגם הנחיות מזג אוויר…';
+      await Promise.all(LANG_CODES_TR.map(async l => {
+        try { const tr = await translateTopic(WEATHER_EXTRA_T.he, wxExtra, l); if (tr.b.length === wxExtra.length) ex[l] = { t: WEATHER_EXTRA_T[l], b: tr.b }; } catch (_) {}
+      }));
+      $('#bs').textContent = 'יצירת התדריך והפעלתו לפועלים';
+      custom_topics.splice(wx.length, 0, ex);
+    }
     const row = {
       site_id: siteId, briefing_date: $('#dt').value, briefing_time: $('#tm').value,
       foreman_name: $('#fm').value.trim(), topics, custom_topics, trade_topics: $('#tt').checked, notes: $('#nt').value.trim() || null, recipients: recips,
@@ -548,7 +614,7 @@ async function renderBriefing(id) {
     ${b.status === 'closed' ? `<div class="card">${emailStatusHTML(b)}${(b.recipients || []).length ? '<button class="btn btn-ghost" id="resend">שליחה חוזרת במייל</button>' : ''}</div>` : ''}
     <div class="card">
       <h2>נושאי התדריך</h2>
-      ${briefingTopicList(b, 'he', '*').map(tp => `<div class="topic"><h3>${tp.icon} ${esc(tp.t)}${tp.custom ? ' <span class="badge gray">מהספרייה</span>' : ''}</h3>${(tp.trades || []).length ? `<div class="small">רק למקצועות: ${tradeTags(tp.trades)}</div>` : ''}<ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${tp.video ? `<details class="vid-details"><summary>🎬 סרטון</summary>${topicVideoHTML(tp.video)}</details>` : ''}</div>`).join('')}
+      ${briefingTopicList(b, 'he', '*').map(tp => `<div class="topic${tp.weather ? ' weather-topic' : ''}"><h3>${tp.icon} ${esc(tp.t)}${tp.weather ? ' <span class="badge wx">מזג אוויר</span>' : tp.custom ? ' <span class="badge gray">מהספרייה</span>' : ''}</h3>${(tp.trades || []).length ? `<div class="small">רק למקצועות: ${tradeTags(tp.trades)}</div>` : ''}<ul>${tp.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${tp.video ? `<details class="vid-details"><summary>🎬 סרטון</summary>${topicVideoHTML(tp.video)}</details>` : ''}</div>`).join('')}
       ${b.trade_topics !== false ? `<details class="card" style="padding:10px 12px;margin:8px 0 0"><summary style="cursor:pointer;font-weight:700">🦺 תדריך לפי מקצוע — כל פועל רואה גם את התדריך של המקצוע שלו</summary>
         ${TRADE_KEYS.filter(k => TRADES.he[k].b.length).map(k => `<div class="topic trade-topic"><h3>${TRADE_ICONS[k]} ${esc(TRADES.he[k].t)}</h3><ul>${TRADES.he[k].b.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</details>` : ''}
       ${b.notes ? `<h3>הערות</h3><div class="notes-box">${esc(b.notes)}</div>` : ''}
@@ -965,7 +1031,7 @@ async function makePdf(b) {
   heading('נושאי התדריך');
   briefingTopicList(b, 'he', '*').forEach(tp => {
     ensure(80);
-    para('• ' + tp.t + ((tp.trades || []).length ? '  (למקצועות: ' + tp.trades.map(k => tradeName(k)).join(', ') + ')' : ''), { size: 25, bold: true, gap: 2 });
+    para('• ' + (tp.weather ? 'מזג אוויר — ' : '') + tp.t + ((tp.trades || []).length ? '  (למקצועות: ' + tp.trades.map(k => tradeName(k)).join(', ') + ')' : ''), { size: 25, bold: true, gap: 2 });
     tp.b.forEach(x => para('– ' + x, { size: 22, color: '#333', indent: 26, gap: 0 }));
     y += 10;
   });

@@ -286,6 +286,13 @@ function tradeName(key, lang = 'he') {
 /* trade: null = פועל בלי מקצוע, '*' = תצוגת מנהל (הכל), אחרת מפתח מקצוע */
 function briefingTopicList(b, lang = 'he', trade = null) {
   const out = [];
+  // מזג אוויר — ראשון, לפני הכל (זה "היום")
+  (b.custom_topics || []).filter(ct => ct && ct.weather && ct.he).forEach(ct => {
+    const tr = ct[lang];
+    const ok = tr && tr.t && Array.isArray(tr.b);
+    const L = ok ? tr : ct.he;
+    out.push({ icon: ct.icon || WEATHER_ICONS[ct.weather] || '🌦️', t: L.t, b: L.b || [], custom: true, weather: ct.weather, trades: [], fallback: !ok && lang !== 'he' });
+  });
   if (trade && trade !== '*' && b.trade_topics !== false && TRADES.he[trade] && TRADES.he[trade].b.length) {
     const L = (TRADES[lang] || TRADES.he)[trade];
     out.push({ icon: TRADE_ICONS[trade], t: L.t, b: L.b, custom: false, tradeTopic: true });
@@ -295,7 +302,7 @@ function briefingTopicList(b, lang = 'he', trade = null) {
     out.push({ key: k, icon: TOPIC_ICONS[k], t: L.t, b: L.b, custom: false, video: topicVideo(k, lang) });
   });
   (b.custom_topics || []).forEach(ct => {
-    if (!ct || !ct.he) return;
+    if (!ct || !ct.he || ct.weather) return;
     const trades = Array.isArray(ct.trades) ? ct.trades : [];
     if (trades.length && trade !== '*' && !trades.includes(trade)) return;
     const tr = ct[lang];
@@ -448,4 +455,66 @@ function copyrightFooterHTML(lang = 'he') {
   return lang === 'he'
     ? `<div>${esc(COPYRIGHT.short)}</div><div>שימוש מסחרי — רק בתיאום ובאישור מראש ובכתב מעידן עמוס</div>`
     : `<div dir="ltr">${esc(COPYRIGHT.en)}</div><div>${esc(COPYRIGHT.short)}</div>`;
+}
+
+/* ---------- מזג אוויר: הנחיות יומיות לפי תנאי מזג האוויר, ב-8 שפות ---------- */
+const WEATHER_KEYS = ['rain', 'wind', 'heat', 'haze'];
+const WEATHER_ICONS = { rain: '🌧️', wind: '💨', heat: '🌡️', haze: '🌫️', extra: '🌦️' };
+const WEATHER = {
+  he: {
+    rain: { t: 'גשם וסערה', b: ['אין עבודה על גגות, תקרות פתוחות ופיגומים חיצוניים בזמן גשם או ברקים', 'לכסות ולהגן על לוחות חשמל, כבלים וכלים חשמליים — אין לעבוד עם חשמל בידיים רטובות או בתוך שלוליות', 'משטחים רטובים מחליקים: נעליים תקינות, לנקות בוץ ולהיזהר במדרגות ובסולמות', 'לבדוק חפירות, דיפון ומשאבות ניקוז — אין להיכנס לבור מוצף', 'בזמן ברקים — להפסיק עבודת עגורן ולהתרחק ממבנים ומוטות מתכת גבוהים'] },
+    wind: { t: 'רוחות חזקות', b: ['עבודת העגורן וההרמות נעצרות לפי הוראת מנהל העבודה ומגבלת הרוח של העגורן', 'לקשור או לפנות חומרים קלים, לוחות, יריעות ופסולת מקומות גבוהים', 'אין לעבוד על פיגומים חיצוניים, בשולי תקרות ובחזיתות ברוח חזקה', 'לבדוק יציבות פיגומים, רשתות, גדרות ושלטים', 'משקפי מגן נגד אבק וחלקים מעופפים'] },
+    heat: { t: 'חמסין ועומס חום', b: ['לשתות מים כל 15–20 דקות גם בלי תחושת צמא — מים קרים זמינים בכל קומה', 'הפסקות בצל; עבודה קשה כמה שיותר מוקדם בבוקר', 'כיסוי ראש עם מגן עורף, ביגוד בהיר עם שרוולים', 'סימני מכת חום: סחרחורת, בחילה, כאב ראש, בלבול — להפסיק מיד, להעביר לצל ולדווח', 'לשמור אחד על השני — לא להשאיר אף עובד לבד בחום'] },
+    haze: { t: 'אובך ואבק', b: ['מסכת אבק (FFP2) ומשקפי מגן בעבודה בחוץ', 'להפחית מאמץ גופני בחוץ ולקחת הפסקות במקום סגור', 'ראות מוגבלת: זהירות מתנועת כלים ומשאיות, אפוד זוהר חובה', 'עובד עם אסתמה או קושי בנשימה — לדווח למנהל העבודה', 'להרטיב משטחים ולכסות ערימות חול ופסולת'] },
+  },
+  en: {
+    rain: { t: 'Rain and storm', b: ['No work on roofs, open slabs or external scaffolding during rain or lightning', 'Cover and protect electrical panels, cables and power tools — never work with electricity with wet hands or in puddles', 'Wet surfaces are slippery: proper shoes, clean off mud, take care on stairs and ladders', 'Check excavations, shoring and drainage pumps — do not enter a flooded pit', 'During lightning — stop crane work and keep away from tall metal structures and rods'] },
+    wind: { t: 'Strong winds', b: ['Crane work and lifting stop as instructed by the foreman and the crane wind limit', 'Tie down or remove light materials, boards, sheets and debris from high places', 'No work on external scaffolding, slab edges or facades in strong wind', 'Check stability of scaffolds, nets, fences and signs', 'Safety glasses against dust and flying objects'] },
+    heat: { t: 'Heatwave (Hamsin)', b: ['Drink water every 15–20 minutes even if not thirsty — cold water on every floor', 'Breaks in the shade; do heavy work as early in the morning as possible', 'Head cover with neck protection, light-colored clothes with sleeves', 'Heatstroke signs: dizziness, nausea, headache, confusion — stop at once, move to shade and report', 'Watch out for each other — never leave a worker alone in the heat'] },
+    haze: { t: 'Haze and dust', b: ['Dust mask (FFP2) and safety glasses when working outdoors', 'Reduce physical effort outdoors and take breaks indoors', 'Low visibility: watch out for machines and trucks, high-visibility vest is mandatory', 'Workers with asthma or breathing problems — tell the foreman', 'Wet down surfaces and cover piles of sand and debris'] },
+  },
+  ar: {
+    rain: { t: 'مطر وعاصفة', b: ['ممنوع العمل على الأسطح والأسقف المفتوحة والسقالات الخارجية أثناء المطر أو البرق', 'تغطية وحماية لوحات الكهرباء والكوابل والأدوات الكهربائية — ممنوع العمل بالكهرباء بأيدٍ مبللة أو داخل برك الماء', 'الأسطح المبللة زلقة: حذاء مناسب، تنظيف الطين والحذر على الدرج والسلالم', 'فحص الحفريات والتدعيم ومضخات التصريف — ممنوع الدخول إلى حفرة مغمورة بالماء', 'أثناء البرق — إيقاف عمل الرافعة والابتعاد عن المباني والقضبان المعدنية العالية'] },
+    wind: { t: 'رياح قوية', b: ['يتوقف عمل الرافعة والرفع حسب تعليمات مسؤول العمل وحد الرياح للرافعة', 'ربط أو إزالة المواد الخفيفة والألواح والأغطية والنفايات من الأماكن المرتفعة', 'ممنوع العمل على السقالات الخارجية وحواف الأسقف والواجهات في الرياح القوية', 'فحص ثبات السقالات والشبكات والأسوار واللافتات', 'نظارات واقية من الغبار والأجسام المتطايرة'] },
+    heat: { t: 'خماسين وحر شديد', b: ['شرب الماء كل 15–20 دقيقة حتى بدون عطش — ماء بارد متوفر في كل طابق', 'استراحات في الظل؛ العمل الشاق في ساعات الصباح الباكر قدر الإمكان', 'غطاء رأس مع حماية للرقبة، ملابس فاتحة بأكمام', 'علامات ضربة الشمس: دوخة، غثيان، صداع، ارتباك — التوقف فورًا والنقل إلى الظل والإبلاغ', 'انتبهوا لبعضكم — لا تتركوا أي عامل وحده في الحر'] },
+    haze: { t: 'غبار وضباب', b: ['كمامة غبار (FFP2) ونظارات واقية عند العمل في الخارج', 'تقليل الجهد البدني في الخارج وأخذ استراحات في مكان مغلق', 'رؤية محدودة: الحذر من حركة الآليات والشاحنات، السترة العاكسة إلزامية', 'العامل المصاب بالربو أو صعوبة في التنفس — يبلّغ مسؤول العمل', 'ترطيب الأسطح وتغطية أكوام الرمل والنفايات'] },
+  },
+  ru: {
+    rain: { t: 'Дождь и гроза', b: ['Не работать на крышах, открытых перекрытиях и наружных лесах во время дождя или грозы', 'Укрыть и защитить электрощиты, кабели и электроинструмент — не работать с электричеством мокрыми руками или в лужах', 'Мокрые поверхности скользкие: исправная обувь, очищать грязь, осторожно на лестницах и стремянках', 'Проверить котлованы, крепления и дренажные насосы — не входить в затопленную яму', 'Во время грозы — остановить работу крана и держаться подальше от высоких металлических конструкций'] },
+    wind: { t: 'Сильный ветер', b: ['Работа крана и подъёмы прекращаются по указанию прораба и ограничению крана по ветру', 'Закрепить или убрать лёгкие материалы, листы, плёнку и мусор с высоты', 'Не работать на наружных лесах, у края перекрытий и на фасадах при сильном ветре', 'Проверить устойчивость лесов, сеток, ограждений и знаков', 'Защитные очки от пыли и летящих предметов'] },
+    heat: { t: 'Хамсин и жара', b: ['Пить воду каждые 15–20 минут, даже без жажды — холодная вода на каждом этаже', 'Перерывы в тени; тяжёлую работу — как можно раньше утром', 'Головной убор с защитой шеи, светлая одежда с рукавами', 'Признаки теплового удара: головокружение, тошнота, головная боль, спутанность — сразу остановиться, перейти в тень и сообщить', 'Следите друг за другом — не оставляйте рабочего одного в жару'] },
+    haze: { t: 'Пыльная мгла', b: ['Пылевая маска (FFP2) и защитные очки при работе на улице', 'Снизить физическую нагрузку на улице, перерывы в закрытом помещении', 'Плохая видимость: осторожно с техникой и грузовиками, светоотражающий жилет обязателен', 'Рабочие с астмой или проблемами дыхания — сообщить прорабу', 'Смачивать поверхности и укрывать кучи песка и мусора'] },
+  },
+  ro: {
+    rain: { t: 'Ploaie și furtună', b: ['Nu se lucrează pe acoperișuri, plăci deschise sau schele exterioare în timpul ploii sau al fulgerelor', 'Acoperiți și protejați tablourile electrice, cablurile și sculele electrice — nu lucrați cu electricitate cu mâinile ude sau în bălți', 'Suprafețele ude alunecă: încălțăminte bună, curățați noroiul, atenție pe scări', 'Verificați săpăturile, sprijinirile și pompele de drenaj — nu intrați într-o groapă inundată', 'Când fulgeră — opriți lucrul cu macaraua și stați departe de structuri metalice înalte'] },
+    wind: { t: 'Vânt puternic', b: ['Lucrul cu macaraua și ridicările se opresc la instrucțiunea maistrului și conform limitei de vânt a macaralei', 'Legați sau îndepărtați materialele ușoare, plăcile, foliile și deșeurile de la înălțime', 'Nu se lucrează pe schele exterioare, la marginea plăcilor sau pe fațade pe vânt puternic', 'Verificați stabilitatea schelelor, plaselor, gardurilor și panourilor', 'Ochelari de protecție împotriva prafului și obiectelor zburătoare'] },
+    heat: { t: 'Caniculă (Hamsin)', b: ['Beți apă la fiecare 15–20 de minute chiar dacă nu vă e sete — apă rece la fiecare etaj', 'Pauze la umbră; munca grea cât mai devreme dimineața', 'Acoperământ pentru cap cu protecție pentru ceafă, haine deschise la culoare cu mâneci', 'Semne de insolație: amețeală, greață, durere de cap, confuzie — opriți imediat, mutați la umbră și raportați', 'Aveți grijă unii de alții — nu lăsați niciun muncitor singur în căldură'] },
+    haze: { t: 'Ceață de praf', b: ['Mască de praf (FFP2) și ochelari de protecție la lucrul în exterior', 'Reduceți efortul fizic afară și faceți pauze într-un spațiu închis', 'Vizibilitate redusă: atenție la utilaje și camioane, vesta reflectorizantă este obligatorie', 'Muncitorii cu astm sau probleme de respirație — anunțați maistrul', 'Udați suprafețele și acoperiți grămezile de nisip și deșeuri'] },
+  },
+  hi: {
+    rain: { t: 'बारिश और तूफ़ान', b: ['बारिश या बिजली कड़कने के समय छत, खुले स्लैब और बाहरी मचान पर काम नहीं करें', 'बिजली के पैनल, केबल और बिजली के औज़ार ढककर सुरक्षित रखें — गीले हाथों से या पानी में बिजली का काम नहीं करें', 'गीली सतह फिसलन भरी होती है: सही जूते पहनें, कीचड़ साफ़ करें, सीढ़ियों पर सावधान रहें', 'खुदाई, सपोर्ट और पानी निकालने के पंप जाँचें — पानी भरे गड्ढे में न उतरें', 'बिजली कड़कने पर — क्रेन का काम रोकें और ऊँचे धातु के ढाँचों से दूर रहें'] },
+    wind: { t: 'तेज़ हवा', b: ['फोरमैन के निर्देश और क्रेन की हवा-सीमा के अनुसार क्रेन और लिफ़्टिंग का काम रोकें', 'हल्का सामान, बोर्ड, चादरें और कचरा ऊँची जगहों से बाँधें या हटाएँ', 'तेज़ हवा में बाहरी मचान, स्लैब के किनारे और दीवार के बाहरी हिस्से पर काम नहीं करें', 'मचान, जाल, बाड़ और बोर्ड की मज़बूती जाँचें', 'धूल और उड़ती चीज़ों से बचने के लिए सुरक्षा चश्मा पहनें'] },
+    heat: { t: 'लू और भीषण गर्मी (हमसीन)', b: ['प्यास न लगे तब भी हर 15–20 मिनट में पानी पिएँ — हर मंज़िल पर ठंडा पानी उपलब्ध', 'छाँव में आराम करें; भारी काम जितना हो सके सुबह जल्दी करें', 'गर्दन ढकने वाली टोपी, हल्के रंग के पूरी बाँह के कपड़े पहनें', 'लू लगने के लक्षण: चक्कर, जी मिचलाना, सिरदर्द, भ्रम — तुरंत काम रोकें, छाँव में ले जाएँ और सूचना दें', 'एक-दूसरे का ध्यान रखें — गर्मी में किसी को अकेले काम न करने दें'] },
+    haze: { t: 'धूल भरी धुंध', b: ['बाहर काम करते समय धूल का मास्क (FFP2) और सुरक्षा चश्मा पहनें', 'बाहर शारीरिक मेहनत कम करें और बंद जगह में आराम करें', 'कम दृश्यता: मशीनों और ट्रकों से सावधान रहें, चमकीली जैकेट अनिवार्य है', 'दमा या साँस की तकलीफ़ वाले मज़दूर — फोरमैन को बताएँ', 'सतहों पर पानी छिड़कें और रेत व कचरे के ढेर ढकें'] },
+  },
+  si: {
+    rain: { t: 'වැස්ස සහ කුණාටුව', b: ['වැස්ස හෝ අකුණු ඇති විට වහල, විවෘත තට්ටු සහ පිටත පලංචි මත වැඩ නොකරන්න', 'විදුලි පුවරු, කේබල් සහ විදුලි මෙවලම් ආවරණය කර ආරක්ෂා කරන්න — තෙත් අතින් හෝ වතුර තුළ විදුලි වැඩ නොකරන්න', 'තෙත් මතුපිට ලිස්සනසුලුයි: සුදුසු සපත්තු, මඩ පිරිසිදු කරන්න, පඩිපෙළ සහ ඉණිමං මත ප්‍රවේශම් වන්න', 'කැණීම්, ආධාරක සහ ජල පොම්ප පරීක්ෂා කරන්න — ජලයෙන් පිරුණු වළකට ඇතුළු නොවන්න', 'අකුණු ඇති විට — දොඹකර වැඩ නවත්වා උස ලෝහ ව්‍යුහවලින් ඈත් වන්න'] },
+    wind: { t: 'තද සුළඟ', b: ['ෆෝමන්ගේ උපදෙස් සහ දොඹකරයේ සුළං සීමාව අනුව දොඹකර සහ එසවීමේ වැඩ නවත්වන්න', 'සැහැල්ලු ද්‍රව්‍ය, පුවරු, රෙදි සහ කසළ උස් ස්ථානවලින් බැඳ තබන්න හෝ ඉවත් කරන්න', 'තද සුළඟේදී පිටත පලංචි, තට්ටු දාර සහ ඉදිරිපස බිත්ති මත වැඩ නොකරන්න', 'පලංචි, දැල්, වැටවල් සහ පුවරුවල ස්ථාවරත්වය පරීක්ෂා කරන්න', 'දූවිලි සහ පියාසර කරන වස්තූන්ගෙන් ආරක්ෂා වීමට ආරක්ෂිත කණ්ණාඩි'] },
+    heat: { t: 'දැඩි උෂ්ණත්වය (හම්සින්)', b: ['පිපාසය නැති වුවද සෑම විනාඩි 15–20කට වරක් වතුර බොන්න — සෑම තට්ටුවකම සීතල වතුර', 'සෙවණේ විවේක ගන්න; බර වැඩ හැකි තරම් උදේ පාන්දරින් කරන්න', 'බෙල්ල ආවරණය වන තොප්පියක්, අත් සහිත ලා පැහැති ඇඳුම්', 'තාප ආඝාතයේ ලක්ෂණ: ක්ලාන්තය, ඔක්කාරය, හිසරදය, ව්‍යාකූලත්වය — වහාම නවත්වා සෙවණට ගෙන ගොස් දන්වන්න', 'එකිනෙකා ගැන සැලකිලිමත් වන්න — කිසිවෙකු උණුසුමේ තනිව වැඩට නොතබන්න'] },
+    haze: { t: 'දූවිලි මීදුම', b: ['එළිමහනේ වැඩ කරන විට දූවිලි මුහුණු ආවරණය (FFP2) සහ ආරක්ෂිත කණ්ණාඩි', 'එළිමහනේ ශාරීරික වෙහෙස අඩු කර වසා ඇති ස්ථානයක විවේක ගන්න', 'දෘශ්‍යතාව අඩුයි: යන්ත්‍ර සහ ට්‍රක් ගැන ප්‍රවේශම් වන්න, දීප්තිමත් ජැකට්ටුව අනිවාර්යයි', 'ඇදුම හෝ හුස්ම ගැනීමේ අපහසුතා ඇති අය — ෆෝමන්ට දන්වන්න', 'මතුපිට තෙත් කර වැලි සහ කසළ ගොඩවල් ආවරණය කරන්න'] },
+  },
+  zh: {
+    rain: { t: '降雨和暴风雨', b: ['下雨或打雷时禁止在屋顶、敞开楼板和外部脚手架上作业', '遮盖并保护配电箱、电缆和电动工具——禁止湿手或在积水中进行电气作业', '湿滑地面容易滑倒：穿好防滑鞋，清理泥土，上下楼梯和梯子时注意', '检查基坑、支护和排水泵——禁止进入积水的坑内', '打雷时——停止塔吊作业，远离高大的金属结构'] },
+    wind: { t: '大风', b: ['按工长指示和塔吊风速限制停止塔吊和吊装作业', '固定或清走高处的轻质材料、板材、篷布和垃圾', '大风时禁止在外部脚手架、楼板边缘和外立面作业', '检查脚手架、安全网、围挡和标牌的稳定性', '佩戴护目镜，防止灰尘和飞溅物'] },
+    heat: { t: '热浪（哈姆辛风）', b: ['即使不渴也要每15–20分钟喝一次水——每层都有冷水', '在阴凉处休息；重体力活尽量安排在清晨', '戴有护颈的帽子，穿浅色长袖衣服', '中暑症状：头晕、恶心、头痛、意识模糊——立即停止，转移到阴凉处并报告', '互相照看——不要让任何工人在高温下单独作业'] },
+    haze: { t: '沙尘和雾霾', b: ['户外作业时佩戴防尘口罩（FFP2）和护目镜', '减少户外体力消耗，在室内休息', '能见度低：注意机械和卡车，必须穿反光背心', '有哮喘或呼吸困难的工人——告知工长', '洒水湿润地面，遮盖沙堆和垃圾堆'] },
+  },
+};
+// כותרת לבלוק ההנחיות הנוספות שמנהל העבודה כותב, וכותרת "מזג האוויר היום" במסך הפועל
+const WEATHER_EXTRA_T = { he: 'הנחיות נוספות למזג האוויר היום', en: 'Additional weather instructions for today', ar: 'تعليمات إضافية حول الطقس اليوم', ru: 'Дополнительные указания по погоде на сегодня', ro: 'Instrucțiuni suplimentare pentru vremea de azi', hi: 'आज के मौसम के लिए अतिरिक्त निर्देश', si: 'අද කාලගුණය සඳහා අමතර උපදෙස්', zh: '今日天气补充说明' };
+const WEATHER_LABEL = { he: 'מזג האוויר היום', en: "Today's weather", ar: 'الطقس اليوم', ru: 'Погода сегодня', ro: 'Vremea de azi', hi: 'आज का मौसम', si: 'අද කාලගුණය', zh: '今日天气' };
+function weatherTopic(k) {
+  const o = { weather: k, icon: WEATHER_ICONS[k], trades: [] };
+  LANGS.forEach(l => { o[l.code] = (WEATHER[l.code] || WEATHER.he)[k]; });
+  return o;
 }
